@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Área restrita | LED URBANO</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="f-login" class="box">
+    <div class="logo"><span>LED</span> URBANO</div>
+    <h1>Área restrita</h1>
+    <label>E-mail<input type="email" id="l-email" autocomplete="username" required></label>
+    <label>Senha<input type="password" id="l-senha" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Entrar</button>
+    <p class="msg" id="l-msg"></p>
+    <p class="mini"><a href="#" id="l-esqueci">Esqueci minha senha</a> · <a href="../">Voltar ao site</a></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="logo"><span>LED</span> URBANO <small>admin</small></div>
+    <nav id="nav">
+      <a href="#painel" data-v="painel">Painel</a>
+      <a href="#cotas" data-v="cotas">Cotas</a>
+      <a href="#contratos" data-v="contratos">Contratos</a>
+      <a href="#clientes" data-v="clientes">Clientes</a>
+      <a href="#receber" data-v="receber">A receber</a>
+      <a href="#pagar" data-v="pagar">A pagar</a>
+      <a href="#custos" data-v="custos">Custos fixos</a>
+      <a href="#leads" data-v="leads">Leads</a>
+    </nav>
+    <button class="btn ghost sm" id="sair">Sair</button>
+  </header>
+  <main id="view" class="wrap"></main>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlg-form"><h2 id="dlg-tit"></h2><div id="dlg-campos" class="campos"></div>
+<div class="acoes"><button type="button" class="btn danger" id="dlg-excluir" hidden>Excluir</button><span></span><button type="button" class="btn ghost" value="cancel" id="dlg-cancelar">Cancelar</button><button class="btn" id="dlg-salvar" value="ok">Salvar</button></div><p class="msg" id="dlg-msg"></p></form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=1"></script>
+<script src="admin.js?v=1"></script>
+</body>
+</html>
