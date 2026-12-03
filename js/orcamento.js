@@ -66,6 +66,7 @@
 
   // Fechar contrato: abre o WhatsApp com a proposta e envia uma cópia por e-mail (FormSubmit)
   var EMAIL = "ledurbanoce@gmail.com";
+  var SB_URL = "https://dwoemqpoesiknqejnaet.supabase.co", SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR3b2VtcXBvZXNpa25xZWpuYWV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDE1NjAsImV4cCI6MjExMTg3NzU2MH0.cbIbUKJ-FBME6ioS_6u4Vh2cYFwyb-zFkIfvaYdh9fQ";
   $("p-fechar").addEventListener("click", function (ev) {
     if (!prop) { ev.preventDefault(); return; } // o próprio link abre o WhatsApp
     if (prop.emailEnviado) return msg("WhatsApp aberto. A cópia por e-mail já tinha sido enviada.", true);
@@ -77,6 +78,13 @@
       Validade: dbr(prop.validade), Resumo: resumo(prop)
     };
     if (prop.email) dados._replyto = prop.email;
+    if (!prop.leadSalvo) { // registra o lead na área restrita (Supabase: o site só pode inserir)
+      prop.leadSalvo = true;
+      fetch(SB_URL + "/rest/v1/leads", { method: "POST", keepalive: true, headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ origem: "site - fechar contrato", proposta: prop.codigo, empresa: prop.empresa.slice(0, 200), contato: prop.contato, whatsapp: prop.tel, email: prop.email || null, segmento: prop.seg || null, plano: o.pz, cotas: o.cotas, valor_mensal: o.mensal, total: o.total, status: "novo", obs: resumo(prop).slice(0, 2000) }) })
+        .catch(function () { prop.leadSalvo = false; });
+    }
+
     msg("Abrindo o WhatsApp e enviando a proposta por e-mail…", true);
     fetch("https://formsubmit.co/ajax/" + EMAIL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(dados), keepalive: true })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || String(j.success) === "false") throw j; }); })

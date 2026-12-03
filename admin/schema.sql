@@ -65,3 +65,7 @@ select * from (values
   ('Aluguel/cessão do ponto','Localização',0::numeric,5),
   ('Domínio ledurbano.com.br (anual ÷ 12)','Software',3.33::numeric,23)
 ) v where not exists (select 1 from custos_fixos);
+-- Acesso pela API (o projeto não concede automaticamente)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on clientes, contratos, lancamentos, custos_fixos, leads to authenticated;
+grant insert on leads to anon;
