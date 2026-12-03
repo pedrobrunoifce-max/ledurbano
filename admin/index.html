@@ -21,6 +21,18 @@
   </form>
 </div>
 
+<div id="nova-senha" class="login" hidden>
+  <form id="f-senha" class="box">
+    <div class="logo"><span>LED</span> URBANO</div>
+    <h1>Crie sua senha</h1>
+    <p class="mini">Use pelo menos 10 caracteres. Guarde num lugar seguro.</p>
+    <label>Nova senha<input type="password" id="s-1" autocomplete="new-password" minlength="10" required></label>
+    <label>Repita a senha<input type="password" id="s-2" autocomplete="new-password" minlength="10" required></label>
+    <button class="btn" type="submit">Salvar senha e entrar</button>
+    <p class="msg" id="s-msg"></p>
+  </form>
+</div>
+
 <div id="app" hidden>
   <header class="top">
     <div class="logo"><span>LED</span> URBANO <small>admin</small></div>
@@ -44,6 +56,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="admin.js?v=1"></script>
+<script src="admin.js?v=2"></script>
 </body>
 </html>

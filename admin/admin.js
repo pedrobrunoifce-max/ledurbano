@@ -23,7 +23,9 @@
   // ---------- Login ----------
   async function iniciar() {
     var r = await sb.auth.getSession();
-    if (r.data.session) mostrarApp(); else { $("#login").hidden = false; $("#app").hidden = true; }
+    if (r.data.session && definirSenha) { $("#nova-senha").hidden = false; $("#login").hidden = true; return; }
+    if (r.data.session) { if (location.hash.indexOf("access_token") >= 0) history.replaceState(null, "", location.pathname); mostrarApp(); }
+    else { $("#login").hidden = false; $("#app").hidden = true; }
   }
   $("#f-login").addEventListener("submit", async function (e) {
     e.preventDefault(); var m = $("#l-msg"); m.className = "msg"; m.textContent = "Entrando…";
@@ -37,11 +39,16 @@
     await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
     m.className = "msg ok"; m.textContent = "Se o e-mail estiver cadastrado, enviamos um link para criar nova senha.";
   });
-  sb.auth.onAuthStateChange(async function (ev) {
-    if (ev === "PASSWORD_RECOVERY") {
-      var nova = prompt("Digite a nova senha (mínimo 10 caracteres):");
-      if (nova && nova.length >= 10) { var r = await sb.auth.updateUser({ password: nova }); alert(r.error ? "Não foi possível trocar a senha." : "Senha alterada."); }
-    }
+  // Convite ou "esqueci a senha": o link do e-mail abre esta página e pede a nova senha.
+  var definirSenha = /type=(invite|recovery)/.test(location.hash);
+  sb.auth.onAuthStateChange(function (ev) { if (ev === "PASSWORD_RECOVERY") definirSenha = true; });
+  $("#f-senha").addEventListener("submit", async function (e) {
+    e.preventDefault(); var a = $("#s-1").value, b = $("#s-2").value, m = $("#s-msg");
+    if (a.length < 10) { m.className = "msg err"; m.textContent = "Use pelo menos 10 caracteres."; return; }
+    if (a !== b) { m.className = "msg err"; m.textContent = "As senhas não conferem."; return; }
+    var r = await sb.auth.updateUser({ password: a });
+    if (r.error) { m.className = "msg err"; m.textContent = "Não foi possível salvar: " + r.error.message; return; }
+    definirSenha = false; $("#s-1").value = $("#s-2").value = ""; $("#nova-senha").hidden = true; history.replaceState(null, "", location.pathname); mostrarApp();
   });
   $("#sair").addEventListener("click", async function () { await sb.auth.signOut(); location.hash = ""; location.reload(); });
   function mostrarApp() { $("#login").hidden = true; $("#app").hidden = false; rota(); }
