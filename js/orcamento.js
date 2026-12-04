@@ -117,7 +117,7 @@
       doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(58, 64, 72); var ls = doc.splitTextToSize("• " + t, W - 2 * M); doc.text(ls, M, y); y += 13 * ls.length + 3;
     });
     doc.setFillColor(15, 20, 25); doc.rect(0, 795.89, W, 46, "F"); doc.setFontSize(8); doc.setTextColor(174, 182, 191);
-    doc.text("LED URBANO · CNPJ 69.570.740/0001-60", M, 814); doc.text("WhatsApp (77) 99106-3089 · (85) 98604-2993 · ledurbanoce@gmail.com", M, 826);
+    doc.text("LED URBANO · CNPJ 69.570.740/0001-60", M, 814); doc.text("WhatsApp (85) 93618-3043 · ledurbanoce@gmail.com", M, 826);
     var blob = doc.output("blob"), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = prop.codigo + "_LED-URBANO.pdf"; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); msg("PDF baixado.", true);
   });
