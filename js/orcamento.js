@@ -113,7 +113,7 @@
     row("Painel", "LED outdoor P5, 1 m × 2 m vertical · Av. Pref. Raimundo Benício"); row("Horário", "Todos os dias, das 5h30 às 22h30 · ciclo de 20 posições (5 min)");
     linhas(o).forEach(function (l) { row(l[0], l[1], l[2] === "total"); });
     y += 6; sec("Condições");
-    ["Pagamento por Pix ou boleto, com vencimento mensal. A 1ª parcela é paga antes do início.", "Vídeo ou imagem vertical 1080 × 2160 px, até 15 s, sem áudio. 1 troca de arte por mês incluída; troca extra R$ 30.", "A veiculação começa até 2 dias úteis após a arte aprovada e o pagamento.", "Relatório mensal de veiculação. Exibições perdidas por falha técnica são compensadas.", "A LED URBANO não garante número de pessoas impactadas ou vendas: o serviço é a exibição das inserções. O contrato de veiculação prevalece sobre esta proposta."].forEach(function (t) {
+    ["Pagamento por Pix ou boleto, com vencimento mensal. A 1ª parcela é paga antes do início.", "Vídeo ou imagem vertical 1080 × 2160 px, até 15 s, sem áudio. 1 troca de arte por mês incluída; troca extra R$ 30.", "A veiculação começa até 2 dias úteis após a arte aprovada e o pagamento.", "Exibições perdidas por falha técnica são compensadas.", "A LED URBANO não garante número de pessoas impactadas ou vendas: o serviço é a exibição das inserções. O contrato de veiculação prevalece sobre esta proposta."].forEach(function (t) {
       doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(58, 64, 72); var ls = doc.splitTextToSize("• " + t, W - 2 * M); doc.text(ls, M, y); y += 13 * ls.length + 3;
     });
     doc.setFillColor(15, 20, 25); doc.rect(0, 795.89, W, 46, "F"); doc.setFontSize(8); doc.setTextColor(174, 182, 191);
