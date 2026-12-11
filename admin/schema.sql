@@ -69,3 +69,8 @@ select * from (values
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on clientes, contratos, lancamentos, custos_fixos, leads to authenticated;
 grant insert on leads to anon;
+
+-- Função leve chamada pela rotina .github/workflows/manter-supabase-ativo.yml
+create or replace function public.ping() returns timestamptz language sql stable security invoker as $$ select now() $$;
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;

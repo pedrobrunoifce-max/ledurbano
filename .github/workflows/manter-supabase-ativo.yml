@@ -18,7 +18,7 @@ jobs:
           SB_URL="https://dwoemqpoesiknqejnaet.supabase.co"
           KEY=$(curl -s https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/admin/config.js | grep -o 'anonKey: *"[^"]*"' | sed 's/.*"\(.*\)"/\1/')
           for i in 1 2 3; do
-            CODE=$(curl -s -o /dev/null -w "%{http_code}" "$SB_URL/rest/v1/leads?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SB_URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "{}")
             echo "Tentativa $i: HTTP $CODE"
             [ "$CODE" = "200" ] && exit 0
             sleep 20
