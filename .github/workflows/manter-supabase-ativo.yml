@@ -1,0 +1,43 @@
+# Mantém o banco da área restrita (Supabase, plano gratuito) sempre ativo.
+# O Supabase pausa projetos gratuitos após ~7 dias sem uso; esta rotina faz
+# uma consulta leve a cada 2 dias. Uma vez por mês grava um "batimento" no
+# repositório, para o GitHub não desligar a rotina por falta de atividade.
+name: Manter Supabase ativo
+on:
+  schedule:
+    - cron: "17 9 */2 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta leve ao banco
+        run: |
+          SB_URL="https://dwoemqpoesiknqejnaet.supabase.co"
+          KEY=$(curl -s https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/admin/config.js | grep -o 'anonKey: *"[^"]*"' | sed 's/.*"\(.*\)"/\1/')
+          for i in 1 2 3; do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" "$SB_URL/rest/v1/leads?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+            echo "Tentativa $i: HTTP $CODE"
+            [ "$CODE" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::O banco não respondeu. Abra supabase.com e verifique se o projeto está pausado."
+          exit 1
+  batimento:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 9 */2 * *'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registrar batimento mensal
+        run: |
+          MES=$(date -u +%Y-%m)
+          if [ "$(cat .github/batimento.txt 2>/dev/null)" != "$MES" ]; then
+            echo "$MES" > .github/batimento.txt
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add .github/batimento.txt
+            git commit -m "Batimento mensal da rotina do Supabase ($MES)"
+            git push
+          fi
