@@ -3,3 +3,4 @@ Allow: /
 Disallow: /_fonte/
 Sitemap: https://ledurbano.com.br/sitemap.xml
 Disallow: /admin/
+Disallow: /acervo/

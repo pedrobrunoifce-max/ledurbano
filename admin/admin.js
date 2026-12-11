@@ -54,10 +54,18 @@
   function mostrarApp() { $("#login").hidden = true; $("#app").hidden = false; rota(); }
 
   // ---------- Dados ----------
-  var D = {};
+  var TABELAS = ["clientes", "contratos", "lancamentos", "custos_fixos", "leads", "artes"];
+  var D = { clientes: [], contratos: [], lancamentos: [], custos_fixos: [], leads: [], artes: [] }, carregado = false, falhas = [], URLS = {};
   async function carregar() {
-    var t = ["clientes", "contratos", "lancamentos", "custos_fixos", "leads"], res = await Promise.all(t.map(function (n) { return sb.from(n).select("*").order("created_at", { ascending: false, nullsFirst: false }); }));
-    for (var i = 0; i < t.length; i++) { if (res[i].error) throw res[i].error; D[t[i]] = res[i].data || []; }
+    var res = await Promise.all(TABELAS.map(function (n) { return sb.from(n).select("*"); }));
+    falhas = [];
+    for (var i = 0; i < TABELAS.length; i++) {
+      if (res[i].error) { falhas.push(TABELAS[i] + ": " + res[i].error.message); D[TABELAS[i]] = []; continue; }
+      D[TABELAS[i]] = (res[i].data || []).sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
+    }
+    var priv = D.artes.filter(function (a) { return a.storage_path; }).map(function (a) { return a.storage_path; });
+    if (priv.length) { var s = await sb.storage.from("artes").createSignedUrls(priv, 3600); (s.data || []).forEach(function (x) { if (x.signedUrl) URLS[x.path] = x.signedUrl; }); }
+    carregado = true;
   }
   var cliNome = function (id) { var c = D.clientes.find(function (x) { return x.id === id; }); return c ? c.empresa : "—"; };
   var ativos = function () { return D.contratos.filter(function (c) { return c.status === "ativo" && (!c.fim || c.fim >= hoje); }); };
@@ -70,6 +78,7 @@
     receber: { tabela: "lancamentos", tit: "Conta a receber", fixo: { tipo: "receita" }, campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_REC, 1], ["cliente_id", "Cliente", "cliente"], ["valor", "Valor (R$)", "money", 1], ["vencimento", "Vencimento", "date", 1], ["pago_em", "Recebido em", "date"], ["obs", "Observações", "textarea"]] },
     pagar: { tabela: "lancamentos", tit: "Conta a pagar", fixo: { tipo: "despesa" }, campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_DESP, 1], ["fornecedor", "Fornecedor"], ["valor", "Valor (R$)", "money", 1], ["vencimento", "Vencimento", "date", 1], ["pago_em", "Pago em", "date"], ["obs", "Observações", "textarea"]] },
     custos: { tabela: "custos_fixos", tit: "Custo fixo mensal", campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_DESP, 1], ["valor", "Valor mensal (R$)", "money", 1], ["dia_vencimento", "Dia de vencimento", "number"], ["ativo", "Ativo", "bool"]] },
+    artes: { tit: "Arte", campos: [["titulo", "Título", "text", 1], ["tipo", "Tipo", ["arte_cliente", "video_painel", "video_reels", "video_feed", "post", "perfil", "logo", "folder", "apresentacao", "outro"], 1], ["status", "Status", ["aprovada", "no_ar", "rascunho", "arquivada"], 1], ["cliente_id", "Cliente", "cliente"], ["campanha", "Campanha"], ["formato", "Formato (ex.: 1080×2160 · 15 s)"], ["arquivo", "Arquivo (imagem, vídeo ou PDF)", "file"], ["arquivo_url", "…ou link do arquivo"], ["obs", "Observações", "textarea"]] },
     leads: { tit: "Lead / negociação", campos: [["empresa", "Empresa", "text", 1], ["contato", "Contato"], ["whatsapp", "WhatsApp"], ["email", "E-mail", "email"], ["plano", "Plano de interesse", ["", "mensal", "trimestral", "anual", "fundador", "avulsa15"]], ["valor_mensal", "Valor mensal (R$)", "money"], ["status", "Etapa", ["novo", "em_contato", "ganho", "perdido"], 1], ["proxima_acao", "Próxima ação"], ["retorno", "Data de retorno", "date"], ["proposta", "Nº da proposta"], ["obs", "Observações", "textarea"]] }
   };
   function abrir(tipo, reg, depois) {
@@ -84,6 +93,7 @@
         ops.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); });
         el.value = v == null ? (t === "cliente" ? "" : (Array.isArray(t) ? t[0] : "")) : v;
       } else if (t === "textarea") { el = document.createElement("textarea"); el.value = v || ""; }
+      else if (t === "file") { el = document.createElement("input"); el.type = "file"; el.accept = "image/*,video/*,application/pdf"; }
       else if (t === "bool") { el = document.createElement("select"); [["true", "Sim"], ["false", "Não"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); }); el.value = v === false ? "false" : "true"; }
       else { el = document.createElement("input"); el.type = t === "money" ? "number" : t; if (t === "money") el.step = "0.01"; el.value = v == null ? "" : v; }
       el.name = nome; el.dataset.t = Array.isArray(t) ? "sel" : t; if (obr) el.required = true; lab.appendChild(el); box.appendChild(lab);
@@ -95,15 +105,27 @@
       pl.addEventListener("change", auto); ct.addEventListener("change", auto); ini.addEventListener("change", auto); if (!reg.id) auto();
     }
     var ex = $("#dlg-excluir"); ex.hidden = !reg.id;
-    ex.onclick = async function () { if (!confirm("Excluir este registro? Não dá para desfazer.")) return; var r = await sb.from(tabela).delete().eq("id", reg.id); if (r.error) return erroDlg(r.error); $("#dlg").close(); await recarregar(); };
+    ex.onclick = async function () { if (!confirm("Excluir este registro? Não dá para desfazer.")) return; var r = await sb.from(tabela).delete().eq("id", reg.id); if (r.error) return erroDlg(r.error); if (tabela === "artes" && reg.storage_path) await sb.storage.from("artes").remove([reg.storage_path]); $("#dlg").close(); await recarregar(); };
     $("#dlg-cancelar").onclick = function () { $("#dlg").close(); };
     $("#dlg-form").onsubmit = async function (e) {
       e.preventDefault(); var dados = Object.assign({}, F.fixo || {});
+      var arquivo = null;
       box.querySelectorAll("[name]").forEach(function (el) {
         var v = el.value, t = el.dataset.t;
+        if (t === "file") { arquivo = el.files && el.files[0]; return; }
         if (v === "") v = null; else if (t === "number" || t === "money") v = Number(v); else if (t === "bool") v = v === "true";
         dados[el.name] = v;
       });
+      if (tipo === "artes") {
+        if (arquivo) {
+          var m = $("#dlg-msg"); m.className = "msg"; m.textContent = "Enviando arquivo…";
+          var caminho = new Date().getFullYear() + "/" + Date.now() + "-" + arquivo.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+          var up = await sb.storage.from("artes").upload(caminho, arquivo, { contentType: arquivo.type, upsert: false });
+          if (up.error) return erroDlg(up.error);
+          dados.storage_path = caminho; m.textContent = "";
+        }
+        if (!dados.storage_path && !dados.arquivo_url && !reg.storage_path) return erroDlg("Escolha um arquivo ou cole um link.");
+      }
       var r = reg.id ? await sb.from(tabela).update(dados).eq("id", reg.id) : await sb.from(tabela).insert(dados);
       if (r.error) return erroDlg(r.error);
       $("#dlg").close(); await recarregar(); if (depois) depois();
@@ -132,7 +154,7 @@
       k("Receita mensal contratada", brl(mrr), at.length ? "ticket médio " + brl(mrr / at.length) : "") + k("Custos fixos/mês", brl(custoFixo)) + k("Lucro mensal previsto", brl(lucroPrev), "contratada − custos fixos", lucroPrev >= 0 ? "bom" : "ruim") +
       k("Recebido no mês", brl(recMes)) + k("Pago no mês", brl(despMes)) + k("Lucro do mês (caixa)", brl(recMes - despMes), "", recMes - despMes >= 0 ? "bom" : "ruim") +
       k("A receber", brl(soma(aReceber)), aReceber.length + " lançamentos") + k("A pagar", brl(soma(aPagar)), aPagar.length + " lançamentos") + k("Inadimplência", inad.toFixed(0) + "%", brl(soma(vencRec)) + " vencido", inad > 0 ? "ruim" : "") +
-      k("Leads", D.leads.filter(function (l) { return l.status === "novo" || l.status === "em_contato"; }).length + " abertos", "conversão " + conv.toFixed(0) + "%") + k("Potencial máximo", brl(COTAS_VENDAVEIS * 280), "18 cotas no plano mensal") + "</div>";
+      k("Leads", D.leads.filter(function (l) { return l.status === "novo" || l.status === "em_contato"; }).length + " abertos", "conversão " + conv.toFixed(0) + "%") + k("Potencial máximo", brl(COTAS_VENDAVEIS * 280), "18 cotas no plano mensal") + k("Artes no acervo", D.artes.filter(function (a) { return a.status !== "arquivada"; }).length, D.artes.filter(function (a) { return a.status === "no_ar"; }).length + " no ar agora") + "</div>";
     h += '<div class="card"><h3>Ocupação do painel</h3><div class="barra"><i style="width:' + Math.min(100, ocup) + '%"></i></div></div>';
     var al = alertas();
     h += '<div class="grid2"><div class="card"><h3>Alertas</h3>' + (al.length ? '<ul class="alertas">' + al.map(function (a) { return '<li class="' + a[0] + '">' + a[1] + "</li>"; }).join("") + "</ul>" : '<ul class="alertas"><li class="ok">Nada pendente. Tudo em dia.</li></ul>') + "</div>";
@@ -188,6 +210,28 @@
   V.receber = function () { return lanc("receber"); };
   V.pagar = function () { return lanc("pagar") + (D.custos_fixos.length ? '<p style="margin-top:10px"><button class="btn ghost" id="gerar-fixos">Lançar custos fixos deste mês</button></p>' : ""); };
   V.custos = function () { var tot = D.custos_fixos.filter(function (c) { return c.ativo !== false; }).reduce(function (s, c) { return s + Number(c.valor || 0); }, 0); return lista("custos", D.custos_fixos, [["Descrição", function (r) { return "<b>" + esc(r.descricao) + "</b>"; }], ["Categoria", function (r) { return esc(r.categoria); }], ["Valor/mês", function (r) { return brl(r.valor); }], ["Vence dia", function (r) { return r.dia_vencimento || "—"; }], ["Ativo", function (r) { return r.ativo === false ? "Não" : "Sim"; }]]) + '<p class="mini">Total de custos fixos ativos: <b>' + brl(tot) + "</b> por mês. Ponto de equilíbrio: <b>" + Math.ceil(tot / 190) + " cotas</b> no plano anual.</p>"; };
+  var TIPO_ARTE = { video_painel: "Vídeo do painel", video_reels: "Reels", video_feed: "Vídeo do feed", post: "Post", perfil: "Foto de perfil", logo: "Logo", folder: "Folder", apresentacao: "Apresentação", arte_cliente: "Arte de cliente", outro: "Outro" };
+  var urlArte = function (a) { return a.storage_path ? URLS[a.storage_path] : a.arquivo_url; };
+  var ehVideo = function (u) { return /\.(mp4|mov|webm)(\?|$)/i.test(u || ""); }, ehImg = function (u) { return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u || ""); };
+  V.artes = function () {
+    var ft = sessionStorage.getItem("fa-tipo") || "", fs = sessionStorage.getItem("fa-status") || "ativas";
+    var arr = D.artes.filter(function (a) { return (!ft || a.tipo === ft) && (fs === "todas" || (fs === "ativas" ? a.status !== "arquivada" : a.status === fs)); });
+    var opT = '<option value="">Todos os tipos</option>' + Object.keys(TIPO_ARTE).map(function (k) { return '<option value="' + k + '"' + (k === ft ? " selected" : "") + ">" + TIPO_ARTE[k] + "</option>"; }).join("");
+    var opS = [["ativas", "Sem arquivadas"], ["todas", "Todas"], ["no_ar", "No ar"], ["aprovada", "Aprovadas"], ["rascunho", "Rascunhos"], ["arquivada", "Arquivadas"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === fs ? " selected" : "") + ">" + o[1] + "</option>"; }).join("");
+    var h = '<div class="cab"><h1>Artes</h1><div class="filtros"><input type="search" id="busca-arte" placeholder="Buscar arte, campanha, cliente…"><select id="fa-tipo">' + opT + '</select><select id="fa-status">' + opS + '</select><button class="btn" id="nova-arte">+ Nova arte</button></div></div>';
+    h += '<p class="mini">' + arr.length + " de " + D.artes.length + " artes. Arte para o painel: vertical 1080×2160, até 15 s, sem som.</p>";
+    if (!arr.length) return h + '<div class="card"><p class="vazio">Nenhuma arte com esses filtros.</p></div>';
+    h += '<div class="galeria">' + arr.map(function (a) {
+      var u = urlArte(a), mini = a.miniatura_url || (ehImg(u) ? u : ""), busca = [a.titulo, a.campanha, a.formato, TIPO_ARTE[a.tipo], a.cliente_id ? cliNome(a.cliente_id) : ""].join(" ").toLowerCase();
+      var visual = mini ? '<img loading="lazy" src="' + esc(mini) + '" alt="">' : (ehVideo(u) ? '<video src="' + esc(u) + '#t=1" preload="metadata" muted></video>' : '<div class="sem-mini">' + esc(TIPO_ARTE[a.tipo] || "Arquivo") + "</div>");
+      var extras = (a.extras || []).map(function (x) { return '<a class="btn mini ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.nome) + "</a>"; }).join("");
+      return '<div class="arte" data-busca="' + esc(busca) + '"><a class="thumb" href="' + esc(u || "#") + '" target="_blank" rel="noopener">' + visual + (ehVideo(u) ? '<span class="play">▶</span>' : "") + "</a>" +
+        '<div class="info"><b>' + esc(a.titulo) + '</b><span class="mini">' + esc(TIPO_ARTE[a.tipo] || a.tipo) + (a.campanha ? " · " + esc(a.campanha) : "") + (a.cliente_id ? " · " + esc(cliNome(a.cliente_id)) : "") + "</span>" +
+        (a.formato ? '<span class="mini">' + esc(a.formato) + "</span>" : "") + "<div>" + tag(a.status) + "</div>" +
+        '<div class="botoes">' + (u ? '<a class="btn mini" href="' + esc(u) + '" target="_blank" rel="noopener">Abrir</a>' : '<span class="mini">link expirado: recarregue</span>') + extras + '<button class="btn mini ghost" data-editar-arte="' + esc(a.id) + '">Editar</button></div></div></div>';
+    }).join("") + "</div>";
+    return h;
+  };
   V.leads = function () { return lista("leads", D.leads, [["Data", function (r) { return dbr(r.created_at); }], ["Empresa", function (r) { return "<b>" + esc(r.empresa) + "</b>"; }], ["Contato", function (r) { return esc(r.contato); }], ["WhatsApp", function (r) { return r.whatsapp ? '<a href="https://wa.me/55' + esc(String(r.whatsapp).replace(/\D/g, "").replace(/^55/, "")) + '" target="_blank" rel="noopener">' + esc(r.whatsapp) + "</a>" : ""; }], ["Plano", function (r) { return esc(r.plano); }], ["Valor/mês", function (r) { return r.valor_mensal ? brl(r.valor_mensal) : ""; }], ["Etapa", function (r) { return tag(r.status); }], ["Próxima ação", function (r) { return esc(r.proxima_acao) + (r.retorno ? " · " + dbr(r.retorno) : ""); }], ["", function (r) { return r.status !== "ganho" ? '<button class="btn mini" data-converter="' + esc(r.id) + '">Virar cliente</button>' : ""; }]]); };
 
   // ---------- Ações ----------
@@ -220,11 +264,19 @@
 
   // ---------- Rotas ----------
   var atual = "painel";
-  async function recarregar() { try { await carregar(); } catch (e) { $("#view").innerHTML = '<div class="card"><p class="msg err">Erro ao carregar os dados: ' + esc(e.message || e) + "</p></div>"; return; } desenhar(); }
+  async function recarregar() {
+    $("#view").innerHTML = '<p class="mini">Carregando…</p>';
+    try { await carregar(); } catch (e) { falhas = ["conexão: " + (e.message || e)]; carregado = true; }
+    desenhar();
+  }
   function desenhar() {
-    $("#view").innerHTML = (V[atual] || V.painel)();
+    if (!carregado) return;
+    var aviso = falhas.length ? '<div class="card"><p class="msg err">Parte dos dados não carregou (' + esc(falhas.join(" · ")) + '). <a href="#" id="tentar">Tentar de novo</a></p></div>' : "";
+    try { $("#view").innerHTML = aviso + (V[atual] || V.painel)(); }
+    catch (e) { console.error(e); $("#view").innerHTML = aviso + '<div class="card"><p class="msg err">Não foi possível montar esta tela: ' + esc(e.message || e) + '</p></div>'; }
+    var tn = $("#tentar"); if (tn) tn.onclick = function (e) { e.preventDefault(); recarregar(); };
     document.querySelectorAll("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.v === atual); });
-    var tipo = atual === "painel" || atual === "cotas" ? null : atual, tabela = tipo && (FORMS[tipo].tabela || tipo);
+    var tipo = atual === "painel" || atual === "cotas" || atual === "artes" ? null : atual, tabela = tipo && (FORMS[tipo].tabela || tipo);
     var novo = $("#novo"); if (novo) novo.onclick = function () { abrir(tipo); };
     document.querySelectorAll("tr.click").forEach(function (tr) {
       tr.addEventListener("click", function (e) {
@@ -238,8 +290,12 @@
     document.querySelectorAll("[data-gerar]").forEach(function (b) { b.addEventListener("click", function () { gerarCobrancas(b.dataset.gerar); }); });
     document.querySelectorAll("[data-converter]").forEach(function (b) { b.addEventListener("click", function () { converter(b.dataset.converter); }); });
     var gf = $("#gerar-fixos"); if (gf) gf.addEventListener("click", lancarFixos);
+    var na = $("#nova-arte"); if (na) na.onclick = function () { abrir("artes"); };
+    document.querySelectorAll("[data-editar-arte]").forEach(function (b) { b.addEventListener("click", function () { var reg = D.artes.find(function (x) { return x.id === b.dataset.editarArte; }); if (reg) abrir("artes", reg); }); });
+    ["fa-tipo", "fa-status"].forEach(function (id) { var el = $("#" + id); if (el) el.addEventListener("change", function () { sessionStorage.setItem(id, el.value); desenhar(); }); });
+    var ba = $("#busca-arte"); if (ba) ba.addEventListener("input", function () { var q = ba.value.toLowerCase(); document.querySelectorAll(".arte").forEach(function (c) { c.hidden = q && c.dataset.busca.indexOf(q) < 0; }); });
   }
   async function rota() { atual = (location.hash || "#painel").slice(1); if (!V[atual]) atual = "painel"; await recarregar(); }
-  window.addEventListener("hashchange", function () { if (!$("#app").hidden) { atual = (location.hash || "#painel").slice(1); if (!V[atual]) atual = "painel"; desenhar(); } });
+  window.addEventListener("hashchange", function () { if (!$("#app").hidden) { atual = (location.hash || "#painel").slice(1); if (!V[atual]) atual = "painel"; if (carregado) desenhar(); else recarregar(); } });
   iniciar();
 })();
