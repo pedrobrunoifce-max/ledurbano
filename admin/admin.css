@@ -62,3 +62,19 @@ dialog form{padding:22px}.campos{display:grid;grid-template-columns:1fr 1fr;gap:
 .arte .botoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .arte[hidden]{display:none}
 .tag.aprovada{background:#E6EEF9;color:#1F4E8C}.tag.rascunho{background:#FFF1D6;color:#8A5A00}.tag.arquivada{background:#ECEAE6;color:#6B6F73}
+
+/* Gerador de contratos */
+.gerar-card{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.gerar-card b{display:block;font-size:17px}.gerar-card .botoes{display:flex;gap:8px;flex-wrap:wrap}
+.modelos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:6px 0 14px}
+.modelo{text-align:left;border:2px solid #e2ddd4;background:#fff;border-radius:14px;padding:14px 16px;cursor:pointer;font:inherit;color:inherit}
+.modelo b{display:block;font-size:16px;margin-bottom:4px}.modelo span{font-size:13px;color:#5b6168}.modelo.on{border-color:#FF5A1F;box-shadow:0 0 0 3px rgba(255,90,31,.15)}
+.form-contrato fieldset{border:0;border-top:1px solid #e2ddd4;margin:0;padding:14px 0 6px}
+.form-contrato legend{font-weight:700;color:#FF5A1F;padding-right:8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.form-contrato .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.form-contrato label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+.form-contrato label.larga{grid-column:1/-1}
+.form-contrato input,.form-contrato select,.form-contrato textarea{font:inherit;font-weight:400;padding:10px 12px;border:1px solid #d6d0c5;border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
+.form-contrato .check{flex-direction:row;align-items:center;gap:8px;margin:10px 0;font-weight:500}
+.form-contrato .check input{width:auto}
+.form-contrato .acoes{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}

@@ -197,7 +197,7 @@
   }
   var tag = function (t) { return '<span class="tag ' + esc(t) + '">' + esc(String(t || "").replace(/_/g, " ")) + "</span>"; };
   V.clientes = function () { return lista("clientes", D.clientes, [["Empresa", function (r) { return "<b>" + esc(r.empresa) + "</b>"; }], ["Responsável", function (r) { return esc(r.contato); }], ["WhatsApp", function (r) { return r.whatsapp ? '<a href="https://wa.me/55' + esc(String(r.whatsapp).replace(/\D/g, "").replace(/^55/, "")) + '" target="_blank" rel="noopener">' + esc(r.whatsapp) + "</a>" : ""; }], ["E-mail", function (r) { return esc(r.email); }], ["Segmento", function (r) { return esc(r.segmento); }], ["Contratos ativos", function (r) { return ativos().filter(function (c) { return c.cliente_id === r.id; }).length; }]]); };
-  V.contratos = function () { return lista("contratos", D.contratos, [["Cliente", function (r) { return "<b>" + esc(cliNome(r.cliente_id)) + "</b>"; }], ["Plano", function (r) { return esc((PLANOS[r.plano] || [r.plano])[0]); }], ["Cotas", function (r) { return r.cotas; }], ["Posição", function (r) { return r.cota_numero || "—"; }], ["Valor/mês", function (r) { return brl(r.valor_mensal); }], ["Período", function (r) { return dbr(r.inicio) + " a " + dbr(r.fim); }], ["Status", function (r) { return tag(r.status); }], ["Arte", function (r) { return tag(r.arte_status || "pendente"); }], ["", function (r) { return r.status === "ativo" ? '<button class="btn mini" data-gerar="' + esc(r.id) + '">Gerar cobranças</button>' : ""; }]]); };
+  V.contratos = function () { return '<div class="card gerar-card"><div><b>Modelos de contrato</b><span class="mini">Veiculação publicitária (mensal, trimestral, anual, campanha) e permuta de serviços, no papel timbrado.</span></div><div class="botoes"><a class="btn" href="#gerador" data-ir-modelo="veiculacao">Gerar contrato de veiculação</a><a class="btn ghost" href="#gerador" data-ir-modelo="permuta">Gerar permuta</a></div></div>' + lista("contratos", D.contratos, [["Cliente", function (r) { return "<b>" + esc(cliNome(r.cliente_id)) + "</b>"; }], ["Plano", function (r) { return esc((PLANOS[r.plano] || [r.plano])[0]); }], ["Cotas", function (r) { return r.cotas; }], ["Posição", function (r) { return r.cota_numero || "—"; }], ["Valor/mês", function (r) { return brl(r.valor_mensal); }], ["Período", function (r) { return dbr(r.inicio) + " a " + dbr(r.fim); }], ["Status", function (r) { return tag(r.status); }], ["Arte", function (r) { return tag(r.arte_status || "pendente"); }], ["", function (r) { return r.status === "ativo" ? '<button class="btn mini" data-gerar="' + esc(r.id) + '">Gerar cobranças</button>' : ""; }]]); };
   function lanc(tipo) {
     var arr = D.lancamentos.filter(function (l) { return l.tipo === (tipo === "receber" ? "receita" : "despesa"); }).sort(function (a, b) { return a.vencimento < b.vencimento ? 1 : -1; });
     var f = sessionStorage.getItem("f-" + tipo) || "abertos";
@@ -232,6 +232,103 @@
     }).join("") + "</div>";
     return h;
   };
+  // ---------- gerador de contratos (modelos em modelos.js) ----------
+  var LM = window.LU_MODELOS;
+  var GD = {};            // dados do formulário em edição
+  var addMes = function (iso, m) { if (!iso) return ""; var d = new Date(iso + "T12:00:00"); d.setMonth(d.getMonth() + m); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
+  var amanha = function () { var d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
+  var MESES_PLANO = { "Mensal": 1, "Trimestral": 3, "Anual": 12, "Campanha de 15 dias": 0.5, "Outro": 1 };
+  var VALOR_PLANO = { "Mensal": "280,00", "Trimestral": "230,00", "Anual": "190,00", "Campanha de 15 dias": "220,00" };
+  function modeloAtual() { var m = sessionStorage.getItem("modelo") || "veiculacao"; return LM && LM.MODELOS[m] ? m : "veiculacao"; }
+  function iniciarGD(m) {
+    GD = {}; var salvo = {}; try { salvo = JSON.parse(localStorage.getItem("lu-assinante") || "{}"); } catch (e) {}
+    LM.MODELOS[m].campos.forEach(function (c) { GD[c[0]] = Array.isArray(c[2]) ? (c[3] || c[2][0]) : (c[3] || ""); });
+    GD.led_assinante = salvo.nome || ""; GD.led_cpf = salvo.cpf || "";
+    GD.inicio = amanha(); GD.assinatura = hoje;
+    if (m === "veiculacao") GD.fim = addMes(GD.inicio, 12); else GD.fim = addMes(GD.inicio, parseInt(GD.meses, 10) || 6);
+    GD.__modelo = m;
+  }
+  V.gerador = function () {
+    if (!LM) return '<div class="card"><p class="msg err">Os modelos de contrato não carregaram. Recarregue a página.</p></div>';
+    var m = modeloAtual(); if (GD.__modelo !== m) iniciarGD(m);
+    var M = LM.MODELOS[m], grupos = {};
+    M.campos.forEach(function (c) { (grupos[c[4]] = grupos[c[4]] || []).push(c); });
+    var h = '<div class="cab"><h1>Gerar contrato</h1><div class="filtros"><a class="btn ghost" href="#contratos">← Contratos</a></div></div>';
+    h += '<div class="modelos">' + Object.keys(LM.MODELOS).map(function (k) { var x = LM.MODELOS[k]; return '<button class="modelo' + (k === m ? " on" : "") + '" data-modelo="' + k + '"><b>' + esc(x.titulo) + "</b><span>" + esc(x.descricao) + "</span></button>"; }).join("") + "</div>";
+    h += '<form id="form-contrato" class="card form-contrato" autocomplete="off">';
+    Object.keys(grupos).forEach(function (g) {
+      h += "<fieldset><legend>" + esc(g) + '</legend><div class="grade">';
+      grupos[g].forEach(function (c) {
+        var k = c[0], t = c[2], val = GD[k] == null ? "" : GD[k], campo;
+        if (t === "cliente") campo = '<select name="' + k + '"><option value="">— digitar os dados abaixo —</option>' + D.clientes.slice().sort(function (a, b) { return String(a.empresa).localeCompare(String(b.empresa)); }).map(function (cl) { return '<option value="' + esc(cl.id) + '"' + (cl.id === val ? " selected" : "") + ">" + esc(cl.empresa) + "</option>"; }).join("") + "</select>";
+        else if (Array.isArray(t)) campo = '<select name="' + k + '">' + t.map(function (o) { return "<option" + (o === val ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>";
+        else if (t === "textarea") campo = '<textarea name="' + k + '" rows="3">' + esc(val) + "</textarea>";
+        else campo = '<input name="' + k + '" type="' + (t === "date" ? "date" : (t === "number" ? "number" : "text")) + '"' + (t === "money" ? ' inputmode="decimal" placeholder="0,00"' : "") + ' value="' + esc(val) + '">';
+        h += '<label class="' + (t === "textarea" || k === "c_end" || k === "cliente_id" ? "larga" : "") + '"><span>' + esc(c[1]) + "</span>" + campo + "</label>";
+      });
+      h += "</div></fieldset>";
+    });
+    if (m === "veiculacao") h += '<p class="mini">Total do contrato: <b id="total-contrato"></b></p>';
+    h += '<label class="check"><input type="checkbox" name="__registrar"' + (GD.__registrar ? " checked" : "") + '> Registrar também na lista de contratos (como proposta)</label>';
+    h += '<div class="acoes"><button type="submit" class="btn">Gerar contrato</button><button type="button" class="btn ghost" id="baixar-word">Baixar em Word</button><button type="button" class="btn ghost" id="em-branco">Modelo em branco</button><button type="button" class="btn ghost" id="limpar">Limpar</button></div>';
+    h += '<p class="mini">O contrato abre numa nova aba, no papel timbrado, pronto para imprimir ou salvar em PDF. Os dados digitados aqui não ficam guardados no site; só o nome e o CPF de quem assina pela LED URBANO ficam lembrados neste aparelho.</p></form>';
+    return h;
+  };
+  function lerForm() {
+    var f = $("#form-contrato"); if (!f) return;
+    f.querySelectorAll("[name]").forEach(function (el) { GD[el.name] = el.type === "checkbox" ? el.checked : el.value; });
+  }
+  function atualizarTotal() {
+    var el = $("#total-contrato"); if (!el) return;
+    var t = LM.num(GD.valor_mensal) * (parseInt(GD.parcelas, 10) || 0);
+    el.textContent = t ? brl(t) + " (" + LM.extenso(t) + ")" : "—";
+  }
+  function abrirDoc(dados) {
+    var nome = "Contrato " + (LM.MODELOS[GD.__modelo].titulo) + (dados.c_nome ? " - " + dados.c_nome : "");
+    var w = window.open("", "_blank");
+    if (!w) { alert("O navegador bloqueou a nova aba. Permita pop-ups para ledurbano.com.br e tente de novo."); return; }
+    w.document.open(); w.document.write(LM.documento(GD.__modelo, dados, nome)); w.document.close();
+  }
+  window.LU_baixarWord = function () {
+    var html = LM.word(GD.__modelo, GD), blob = new Blob(["﻿", html], { type: "application/msword" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = ("Contrato_" + (GD.__modelo === "permuta" ? "Permuta" : "Veiculacao") + "_" + (GD.c_nome || "modelo")).normalize("NFD").replace(/[^\w-]+/g, "_") + ".doc";
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  };
+  async function registrar() {
+    if (!GD.__registrar) return;
+    if (!GD.cliente_id) { alert("Para registrar na lista de contratos, escolha um cliente cadastrado no primeiro campo."); return; }
+    var planoMap = { "Mensal": "mensal", "Trimestral": "trimestral", "Anual": "anual", "Campanha de 15 dias": "avulsa15" };
+    var reg = { cliente_id: GD.cliente_id, plano: GD.__modelo === "permuta" ? "outro" : (planoMap[GD.plano] || "outro"), cotas: 1,
+      valor_mensal: GD.__modelo === "permuta" ? 0 : LM.num(GD.valor_mensal), inicio: GD.inicio || null, fim: GD.fim || null,
+      vencimento_dia: GD.__modelo === "permuta" ? null : (parseInt(GD.vencimento, 10) || null), status: "proposta",
+      obs: GD.__modelo === "permuta" ? "Permuta: " + (GD.servico || "") + " (valor de referência " + brl(LM.num(GD.valor_ref)) + "/mês)" : ("Contrato gerado em " + dbr(hoje) + (/2/.test(GD.anuncios || "") ? ". 2 anúncios em dias alternados." : "")) };
+    var r = await sb.from("contratos").insert(reg);
+    if (r.error) alert("O contrato foi gerado, mas não consegui registrar na lista: " + r.error.message);
+    else { GD.__registrar = false; await carregar(); }
+  }
+  function ligarGerador() {
+    document.querySelectorAll("[data-modelo]").forEach(function (b) { b.onclick = function () { sessionStorage.setItem("modelo", b.dataset.modelo); desenhar(); }; });
+    var f = $("#form-contrato"); if (!f) return;
+    atualizarTotal();
+    f.addEventListener("change", function (e) {
+      var n = e.target.name; lerForm();
+      if (n === "cliente_id" && GD.cliente_id) {
+        var c = D.clientes.find(function (x) { return x.id === GD.cliente_id; });
+        if (c) { GD.c_nome = c.empresa || ""; GD.c_doc = c.documento || ""; GD.c_tel = c.whatsapp || ""; GD.c_email = c.email || ""; if (c.contato && c.contato !== c.empresa) GD.c_rep = c.contato; desenhar(); return; }
+      }
+      if (n === "plano") { var mm = MESES_PLANO[GD.plano] || 1; if (VALOR_PLANO[GD.plano]) GD.valor_mensal = VALOR_PLANO[GD.plano]; GD.parcelas = String(Math.max(1, Math.round(mm))); GD.fim = GD.plano === "Campanha de 15 dias" ? (function () { var d = new Date(GD.inicio + "T12:00:00"); d.setDate(d.getDate() + 14); return d.toISOString().slice(0, 10); })() : addMes(GD.inicio, mm); desenhar(); return; }
+      if (n === "inicio") { GD.fim = GD.__modelo === "permuta" ? addMes(GD.inicio, parseInt(GD.meses, 10) || 6) : (GD.plano === "Campanha de 15 dias" ? GD.fim : addMes(GD.inicio, MESES_PLANO[GD.plano] || 12)); desenhar(); return; }
+      if (n === "meses") { GD.fim = addMes(GD.inicio, parseInt(GD.meses, 10) || 6); desenhar(); return; }
+      if (n === "led_assinante" || n === "led_cpf") { try { localStorage.setItem("lu-assinante", JSON.stringify({ nome: GD.led_assinante, cpf: GD.led_cpf })); } catch (e2) {} }
+      atualizarTotal();
+    });
+    f.addEventListener("input", function () { lerForm(); atualizarTotal(); });
+    f.addEventListener("submit", function (e) { e.preventDefault(); lerForm(); abrirDoc(GD); registrar(); });
+    $("#baixar-word").onclick = function () { lerForm(); window.LU_baixarWord(); };
+    $("#em-branco").onclick = function () { var vazio = { __modelo: GD.__modelo, duracao: "10", frequencia: "todos os dias", meses: "", anuncios: "1 anúncio" }; var w = window.open("", "_blank"); if (!w) return alert("Permita pop-ups para abrir o modelo."); w.document.open(); w.document.write(LM.documento(GD.__modelo, vazio, "Modelo em branco")); w.document.close(); };
+    $("#limpar").onclick = function () { iniciarGD(GD.__modelo); desenhar(); };
+  }
   V.leads = function () { return lista("leads", D.leads, [["Data", function (r) { return dbr(r.created_at); }], ["Empresa", function (r) { return "<b>" + esc(r.empresa) + "</b>"; }], ["Contato", function (r) { return esc(r.contato); }], ["WhatsApp", function (r) { return r.whatsapp ? '<a href="https://wa.me/55' + esc(String(r.whatsapp).replace(/\D/g, "").replace(/^55/, "")) + '" target="_blank" rel="noopener">' + esc(r.whatsapp) + "</a>" : ""; }], ["Plano", function (r) { return esc(r.plano); }], ["Valor/mês", function (r) { return r.valor_mensal ? brl(r.valor_mensal) : ""; }], ["Etapa", function (r) { return tag(r.status); }], ["Próxima ação", function (r) { return esc(r.proxima_acao) + (r.retorno ? " · " + dbr(r.retorno) : ""); }], ["", function (r) { return r.status !== "ganho" ? '<button class="btn mini" data-converter="' + esc(r.id) + '">Virar cliente</button>' : ""; }]]); };
 
   // ---------- Ações ----------
@@ -276,7 +373,7 @@
     catch (e) { console.error(e); $("#view").innerHTML = aviso + '<div class="card"><p class="msg err">Não foi possível montar esta tela: ' + esc(e.message || e) + '</p></div>'; }
     var tn = $("#tentar"); if (tn) tn.onclick = function (e) { e.preventDefault(); recarregar(); };
     document.querySelectorAll("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.v === atual); });
-    var tipo = atual === "painel" || atual === "cotas" || atual === "artes" ? null : atual, tabela = tipo && (FORMS[tipo].tabela || tipo);
+    var tipo = atual === "painel" || atual === "cotas" || atual === "artes" || atual === "gerador" ? null : atual, tabela = tipo && (FORMS[tipo].tabela || tipo);
     var novo = $("#novo"); if (novo) novo.onclick = function () { abrir(tipo); };
     document.querySelectorAll("tr.click").forEach(function (tr) {
       tr.addEventListener("click", function (e) {
@@ -291,6 +388,8 @@
     document.querySelectorAll("[data-converter]").forEach(function (b) { b.addEventListener("click", function () { converter(b.dataset.converter); }); });
     var gf = $("#gerar-fixos"); if (gf) gf.addEventListener("click", lancarFixos);
     var na = $("#nova-arte"); if (na) na.onclick = function () { abrir("artes"); };
+    document.querySelectorAll("[data-ir-modelo]").forEach(function (b) { b.addEventListener("click", function () { sessionStorage.setItem("modelo", b.dataset.irModelo); }); });
+    if (atual === "gerador") ligarGerador();
     document.querySelectorAll("[data-editar-arte]").forEach(function (b) { b.addEventListener("click", function () { var reg = D.artes.find(function (x) { return x.id === b.dataset.editarArte; }); if (reg) abrir("artes", reg); }); });
     ["fa-tipo", "fa-status"].forEach(function (id) { var el = $("#" + id); if (el) el.addEventListener("change", function () { sessionStorage.setItem(id, el.value); desenhar(); }); });
     var ba = $("#busca-arte"); if (ba) ba.addEventListener("input", function () { var q = ba.value.toLowerCase(); document.querySelectorAll(".arte").forEach(function (c) { c.hidden = q && c.dataset.busca.indexOf(q) < 0; }); });
