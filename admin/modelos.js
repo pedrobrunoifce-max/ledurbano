@@ -74,7 +74,7 @@
         ["inicio", "Início da veiculação", "date", "", "Veiculação"],
         ["fim", "Fim da veiculação", "date", "", "Veiculação"],
         ["anuncios", "Quantidade de anúncios", ["1 anúncio", "2 anúncios em dias alternados"], "1 anúncio", "Veiculação"],
-        ["duracao", "Duração máxima do anúncio (segundos)", "number", "10", "Veiculação"],
+        ["duracao", "Duração máxima do anúncio (segundos)", "number", "15", "Veiculação"],
         ["posicao", "Posição no ciclo (opcional)", "text", "", "Veiculação"],
         ["obs", "Observações (entram no contrato)", "textarea", "", "Veiculação"],
         ["assinatura", "Data da assinatura", "date", "", "Assinaturas"]
@@ -122,7 +122,7 @@
   }
   var CONTEUDO_PROIBIDO = "conteúdo ilegal, ofensivo, discriminatório, enganoso ou de conteúdo sexual, apostas sem autorização legal, propaganda eleitoral fora das regras da Justiça Eleitoral, anúncios de saúde fora das regras dos conselhos profissionais, ou uso de marca, imagem, música ou texto de terceiros sem autorização";
   function artePainel(d) {
-    return "vídeo MP4 (H.264) ou imagem PNG/JPG, vertical, 1080 × 2160 pixels, com <b>duração máxima de " + nExt(d.duracao || 10) + " segundos</b> e sem áudio, já que o painel não reproduz som (falas devem ter legenda)";
+    return "vídeo MP4 (H.264) ou imagem PNG/JPG, vertical, 1080 × 2160 pixels, com <b>duração máxima de " + nExt(d.duracao || (d.__modelo === "permuta" ? 10 : 15)) + " segundos</b> e sem áudio, já que o painel não reproduz som (falas devem ter legenda)";
   }
 
   // ---------- modelo 1: veiculação ----------
