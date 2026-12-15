@@ -56,8 +56,8 @@
   function mostrarApp() { $("#login").hidden = true; $("#app").hidden = false; rota(); }
 
   // ---------- Dados ----------
-  var TABELAS = ["clientes", "contratos", "lancamentos", "custos_fixos", "leads", "artes"];
-  var D = { clientes: [], contratos: [], lancamentos: [], custos_fixos: [], leads: [], artes: [] }, carregado = false, falhas = [], URLS = {};
+  var TABELAS = ["clientes", "contratos", "lancamentos", "custos_fixos", "leads", "artes", "documentos", "caixa_ajustes"];
+  var D = { clientes: [], contratos: [], lancamentos: [], custos_fixos: [], leads: [], artes: [], documentos: [], caixa_ajustes: [] }, carregado = false, falhas = [], URLS = {};
   async function carregar() {
     var res = await Promise.all(TABELAS.map(function (n) { return sb.from(n).select("*"); }));
     falhas = [];
@@ -67,6 +67,8 @@
     }
     var priv = D.artes.filter(function (a) { return a.storage_path; }).map(function (a) { return a.storage_path; });
     if (priv.length) { var s = await sb.storage.from("artes").createSignedUrls(priv, 3600); (s.data || []).forEach(function (x) { if (x.signedUrl) URLS[x.path] = x.signedUrl; }); }
+    var docs = D.documentos.map(function (d) { return d.storage_path; }).filter(Boolean);
+    if (docs.length) { var s2 = await sb.storage.from("documentos").createSignedUrls(docs, 3600); (s2.data || []).forEach(function (x) { if (x.signedUrl) URLS["doc:" + x.path] = x.signedUrl; }); }
     carregado = true;
   }
   var cliNome = function (id) { var c = D.clientes.find(function (x) { return x.id === id; }); return c ? c.empresa : "—"; };
@@ -81,6 +83,8 @@
     pagar: { tabela: "lancamentos", tit: "Conta a pagar", fixo: { tipo: "despesa" }, campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_DESP, 1], ["fornecedor", "Fornecedor"], ["valor", "Valor (R$)", "money", 1], ["vencimento", "Vencimento", "date", 1], ["pago_em", "Pago em", "date"], ["obs", "Observações", "textarea"]] },
     custos: { tabela: "custos_fixos", tit: "Custo fixo mensal", campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_DESP, 1], ["valor", "Valor mensal (R$)", "money", 1], ["dia_vencimento", "Dia de vencimento", "number"], ["ativo", "Ativo", "bool"]] },
     artes: { tit: "Arte", campos: [["titulo", "Título", "text", 1], ["tipo", "Tipo", ["arte_cliente", "video_painel", "video_reels", "video_feed", "post", "perfil", "logo", "folder", "apresentacao", "outro"], 1], ["status", "Status", ["aprovada", "no_ar", "rascunho", "arquivada"], 1], ["cliente_id", "Cliente", "cliente"], ["campanha", "Campanha"], ["formato", "Formato (ex.: 1080×2160 · 15 s)"], ["arquivo", "Arquivo (imagem, vídeo ou PDF)", "file"], ["arquivo_url", "…ou link do arquivo"], ["obs", "Observações", "textarea"]] },
+    assinados: { tabela: "documentos", tit: "Contrato assinado", campos: [["titulo", "Título (ex.: Contrato anual – NortMotos)", "text", 1], ["tipo", "Tipo", ["contrato_assinado", "aditivo", "distrato", "comprovante", "outro"], 1], ["contrato_id", "Contrato da lista", "contrato"], ["cliente_id", "Cliente", "cliente"], ["assinado_em", "Assinado em", "date"], ["arquivo", "Arquivo assinado (PDF ou foto)", "file"], ["obs", "Observações", "textarea"]] },
+    caixa: { tabela: "caixa_ajustes", tit: "Ajuste de caixa", campos: [["data", "Data", "date", 1], ["tipo", "Tipo", ["saldo_inicial", "aporte", "retirada", "ajuste_entrada", "ajuste_saida"], 1], ["descricao", "Descrição", "text", 1], ["valor", "Valor (R$)", "money", 1], ["obs", "Observações", "textarea"]] },
     leads: { tit: "Lead / negociação", campos: [["empresa", "Empresa", "text", 1], ["contato", "Contato"], ["whatsapp", "WhatsApp"], ["email", "E-mail", "email"], ["plano", "Plano de interesse", ["", "mensal", "trimestral", "anual", "fundador", "avulsa15"]], ["valor_mensal", "Valor mensal (R$)", "money"], ["status", "Etapa", ["novo", "em_contato", "ganho", "perdido"], 1], ["proxima_acao", "Próxima ação"], ["retorno", "Data de retorno", "date"], ["proposta", "Nº da proposta"], ["obs", "Observações", "textarea"]] }
   };
   function abrir(tipo, reg, depois) {
@@ -89,13 +93,13 @@
     F.campos.forEach(function (c) {
       var nome = c[0], rot = c[1], t = c[2] || "text", obr = c[3], v = reg[nome], el;
       var lab = document.createElement("label"); lab.textContent = rot + (obr ? " *" : ""); if (t === "textarea") lab.className = "full";
-      if (Array.isArray(t) || t === "cliente") {
+      if (Array.isArray(t) || t === "cliente" || t === "contrato") {
         el = document.createElement("select");
-        var ops = t === "cliente" ? [["", "—"]].concat(D.clientes.map(function (x) { return [x.id, x.empresa]; })) : t.map(function (x) { return [x, x ? x.replace(/_/g, " ") : "—"]; });
+        var ops = t === "cliente" ? [["", "—"]].concat(D.clientes.map(function (x) { return [x.id, x.empresa]; })) : (t === "contrato" ? [["", "—"]].concat(D.contratos.map(function (x) { return [x.id, nomeContrato(x.id)]; })) : t.map(function (x) { return [x, x ? x.replace(/_/g, " ") : "—"]; }));
         ops.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); });
-        el.value = v == null ? (t === "cliente" ? "" : (Array.isArray(t) ? t[0] : "")) : v;
+        el.value = v == null ? (t === "cliente" || t === "contrato" ? "" : (Array.isArray(t) ? t[0] : "")) : v;
       } else if (t === "textarea") { el = document.createElement("textarea"); el.value = v || ""; }
-      else if (t === "file") { el = document.createElement("input"); el.type = "file"; el.accept = "image/*,video/*,application/pdf"; }
+      else if (t === "file") { el = document.createElement("input"); el.type = "file"; el.accept = tipo === "assinados" ? "application/pdf,image/*" : "image/*,video/*,application/pdf"; if (reg.storage_path) lab.title = "Já enviado. Escolha outro arquivo só se quiser trocar."; }
       else if (t === "bool") { el = document.createElement("select"); [["true", "Sim"], ["false", "Não"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); }); el.value = v === false ? "false" : "true"; }
       else { el = document.createElement("input"); el.type = t === "money" ? "number" : t; if (t === "money") el.step = "0.01"; el.value = v == null ? "" : v; }
       el.name = nome; el.dataset.t = Array.isArray(t) ? "sel" : t; if (obr) el.required = true; lab.appendChild(el); box.appendChild(lab);
@@ -106,8 +110,10 @@
       var auto = function () { var P = PLANOS[pl.value]; if (!P) return; if (P[1]) vm.value = P[1] * (Number(ct.value) || 1); if (ini.value) fim.value = pl.value === "avulsa15" ? addDias(ini.value, 14) : addDias(addMeses(ini.value, P[2]), -1); };
       pl.addEventListener("change", auto); ct.addEventListener("change", auto); ini.addEventListener("change", auto); if (!reg.id) auto();
     }
+    if (tipo === "caixa" && !reg.id) { var dt = box.querySelector("[name=data]"); if (dt && !dt.value) dt.value = hoje; }
+    if (tipo === "assinados" && !reg.id) { var ae = box.querySelector("[name=assinado_em]"); if (ae && !ae.value) ae.value = hoje; }
     var ex = $("#dlg-excluir"); ex.hidden = !reg.id;
-    ex.onclick = async function () { if (!confirm("Excluir este registro? Não dá para desfazer.")) return; var r = await sb.from(tabela).delete().eq("id", reg.id); if (r.error) return erroDlg(r.error); if (tabela === "artes" && reg.storage_path) await sb.storage.from("artes").remove([reg.storage_path]); $("#dlg").close(); await recarregar(); };
+    ex.onclick = async function () { if (!confirm("Excluir este registro? Não dá para desfazer.")) return; var r = await sb.from(tabela).delete().eq("id", reg.id); if (r.error) return erroDlg(r.error); if (tabela === "artes" && reg.storage_path) await sb.storage.from("artes").remove([reg.storage_path]); if (tabela === "documentos" && reg.storage_path) await sb.storage.from("documentos").remove([reg.storage_path]); $("#dlg").close(); await recarregar(); };
     $("#dlg-cancelar").onclick = function () { $("#dlg").close(); };
     $("#dlg-form").onsubmit = async function (e) {
       e.preventDefault(); var dados = Object.assign({}, F.fixo || {});
@@ -118,6 +124,18 @@
         if (v === "") v = null; else if (t === "number" || t === "money") v = Number(v); else if (t === "bool") v = v === "true";
         dados[el.name] = v;
       });
+      if (tipo === "assinados") {
+        if (dados.contrato_id && !dados.cliente_id) { var cc = D.contratos.find(function (x) { return x.id === dados.contrato_id; }); if (cc) dados.cliente_id = cc.cliente_id; }
+        if (arquivo) {
+          if (arquivo.size > 20971520) return erroDlg("O arquivo passa de 20 MB. Diminua a foto ou salve o PDF em qualidade menor.");
+          var md = $("#dlg-msg"); md.className = "msg"; md.textContent = "Enviando arquivo…";
+          var cam = new Date().getFullYear() + "/" + Date.now() + "-" + arquivo.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+          var upd = await sb.storage.from("documentos").upload(cam, arquivo, { contentType: arquivo.type, upsert: false });
+          if (upd.error) return erroDlg(upd.error);
+          if (reg.storage_path) await sb.storage.from("documentos").remove([reg.storage_path]);
+          dados.storage_path = cam; md.textContent = "";
+        } else if (!reg.storage_path) return erroDlg("Escolha o arquivo do contrato assinado (PDF ou foto).");
+      }
       if (tipo === "artes") {
         if (arquivo) {
           var m = $("#dlg-msg"); m.className = "msg"; m.textContent = "Enviando arquivo…";
@@ -192,14 +210,14 @@
   };
   function lista(tipo, linhas, cols, extra) {
     var F = FORMS[tipo];
-    var h = '<div class="cab"><h1>' + ({ contratos: "Contratos e anúncios", clientes: "Clientes", receber: "Contas a receber", pagar: "Contas a pagar", custos: "Custos fixos", leads: "Leads e negociações" })[tipo] + '</h1><div class="filtros"><input type="search" id="busca" placeholder="Buscar…">' + (extra || "") + '<button class="btn" id="novo">+ Novo</button></div></div>';
+    var h = '<div class="cab"><h1>' + ({ contratos: "Contratos e anúncios", clientes: "Clientes", receber: "Contas a receber", pagar: "Contas a pagar", custos: "Custos fixos", leads: "Leads e negociações", assinados: "Contratos assinados" })[tipo] + '</h1><div class="filtros"><input type="search" id="busca" placeholder="Buscar…">' + (extra || "") + '<button class="btn" id="novo">+ Novo</button></div></div>';
     h += '<div class="card tabela"><table><thead><tr>' + cols.map(function (c) { return "<th>" + c[0] + "</th>"; }).join("") + "</tr></thead><tbody>";
     h += linhas.length ? linhas.map(function (r) { return '<tr class="click" data-id="' + esc(r.id) + '">' + cols.map(function (c) { return "<td>" + c[1](r) + "</td>"; }).join("") + "</tr>"; }).join("") : '<tr><td colspan="' + cols.length + '" class="vazio">Nenhum registro ainda. Clique em “+ Novo”.</td></tr>';
     return h + "</tbody></table></div>";
   }
   var tag = function (t) { return '<span class="tag ' + esc(t) + '">' + esc(String(t || "").replace(/_/g, " ")) + "</span>"; };
   V.clientes = function () { return lista("clientes", D.clientes, [["Empresa", function (r) { return "<b>" + esc(r.empresa) + "</b>"; }], ["Responsável", function (r) { return esc(r.contato); }], ["WhatsApp", function (r) { return r.whatsapp ? '<a href="https://wa.me/55' + esc(String(r.whatsapp).replace(/\D/g, "").replace(/^55/, "")) + '" target="_blank" rel="noopener">' + esc(r.whatsapp) + "</a>" : ""; }], ["E-mail", function (r) { return esc(r.email); }], ["Segmento", function (r) { return esc(r.segmento); }], ["Contratos ativos", function (r) { return ativos().filter(function (c) { return c.cliente_id === r.id; }).length; }]]); };
-  V.contratos = function () { return '<div class="card gerar-card"><div><b>Modelos de contrato</b><span class="mini">Veiculação publicitária (mensal, trimestral, anual, campanha) e permuta de serviços, no papel timbrado.</span></div><div class="botoes"><a class="btn" href="#gerador" data-ir-modelo="veiculacao">Gerar contrato de veiculação</a><a class="btn ghost" href="#gerador" data-ir-modelo="permuta">Gerar permuta</a></div></div>' + lista("contratos", D.contratos, [["Cliente", function (r) { return "<b>" + esc(cliNome(r.cliente_id)) + "</b>"; }], ["Plano", function (r) { return esc((PLANOS[r.plano] || [r.plano])[0]); }], ["Cotas", function (r) { return r.cotas; }], ["Posição", function (r) { return r.cota_numero || "—"; }], ["Valor/mês", function (r) { return brl(r.valor_mensal); }], ["Período", function (r) { return dbr(r.inicio) + " a " + dbr(r.fim); }], ["Status", function (r) { return tag(r.status); }], ["Arte", function (r) { return tag(r.arte_status || "pendente"); }], ["", function (r) { return r.status === "ativo" ? '<button class="btn mini" data-gerar="' + esc(r.id) + '">Gerar cobranças</button>' : ""; }]]); };
+  V.contratos = function () { return '<div class="card gerar-card"><div><b>Modelos de contrato</b><span class="mini">Veiculação publicitária (mensal, trimestral, anual, campanha) e permuta de serviços, no papel timbrado.</span></div><div class="botoes"><a class="btn" href="#gerador" data-ir-modelo="veiculacao">Gerar contrato de veiculação</a><a class="btn ghost" href="#gerador" data-ir-modelo="permuta">Gerar permuta</a></div></div>' + lista("contratos", D.contratos, [["Cliente", function (r) { return "<b>" + esc(cliNome(r.cliente_id)) + "</b>"; }], ["Plano", function (r) { return esc((PLANOS[r.plano] || [r.plano])[0]); }], ["Cotas", function (r) { return r.cotas; }], ["Posição", function (r) { return r.cota_numero || "—"; }], ["Valor/mês", function (r) { return brl(r.valor_mensal); }], ["Período", function (r) { return dbr(r.inicio) + " a " + dbr(r.fim); }], ["Status", function (r) { return tag(r.status); }], ["Arte", function (r) { return tag(r.arte_status || "pendente"); }], ["Assinado", function (r) { var d = D.documentos.find(function (x) { return x.contrato_id === r.id && x.tipo === "contrato_assinado"; }); var u = d && urlDoc(d); return d ? (u ? '<a class="btn mini" href="' + esc(u) + '" target="_blank" rel="noopener">Ver assinado</a>' : "✓") : '<button class="btn mini ghost" data-anexar="' + esc(r.id) + '">Anexar assinado</button>'; }], ["", function (r) { return r.status === "ativo" ? '<button class="btn mini" data-gerar="' + esc(r.id) + '">Gerar cobranças</button>' : ""; }]]); };
   function lanc(tipo) {
     var arr = D.lancamentos.filter(function (l) { return l.tipo === (tipo === "receber" ? "receita" : "despesa"); }).sort(function (a, b) { return a.vencimento < b.vencimento ? 1 : -1; });
     var f = sessionStorage.getItem("f-" + tipo) || "abertos";
@@ -333,6 +351,69 @@
     $("#em-branco").onclick = function () { var vazio = { __modelo: GD.__modelo, duracao: "10", frequencia: "todos os dias", meses: "", anuncios: "1 anúncio" }; var w = window.open("", "_blank"); if (!w) return alert("Permita pop-ups para abrir o modelo."); w.document.open(); w.document.write(LM.documento(GD.__modelo, vazio, "Modelo em branco")); w.document.close(); var b = w.document.getElementById("bt-word"); if (b) b.style.display = "none"; ligarBarra(w); };
     $("#limpar").onclick = function () { iniciarGD(GD.__modelo); desenhar(); };
   }
+  // ---------- Contratos assinados ----------
+  var TIPO_DOC = { contrato_assinado: "Contrato assinado", aditivo: "Aditivo", distrato: "Distrato", comprovante: "Comprovante", outro: "Outro" };
+  var urlDoc = function (d) { return seguro(URLS["doc:" + d.storage_path]); };
+  var nomeContrato = function (id) { var c = D.contratos.find(function (x) { return x.id === id; }); return c ? cliNome(c.cliente_id) + " · " + (PLANOS[c.plano] || [c.plano])[0] + " · " + dbr(c.inicio) + (c.fim ? " a " + dbr(c.fim) : "") : "—"; };
+  V.assinados = function () {
+    var arr = D.documentos.slice().sort(function (a, b) { return String(b.assinado_em || b.created_at).localeCompare(String(a.assinado_em || a.created_at)); });
+    var h = lista("assinados", arr, [
+      ["Assinado em", function (r) { return r.assinado_em ? dbr(r.assinado_em) : "—"; }],
+      ["Documento", function (r) { return "<b>" + esc(r.titulo) + "</b><br><span class=\"mini\">" + esc(TIPO_DOC[r.tipo] || r.tipo) + "</span>"; }],
+      ["Cliente", function (r) { return r.cliente_id ? esc(cliNome(r.cliente_id)) : "—"; }],
+      ["Contrato", function (r) { return r.contrato_id ? esc(nomeContrato(r.contrato_id)) : "—"; }],
+      ["Arquivo", function (r) { var u = urlDoc(r); return u ? '<a class="btn mini" href="' + esc(u) + '" target="_blank" rel="noopener">Abrir</a>' : '<span class="mini">recarregue a página</span>'; }]
+    ]);
+    return h + '<p class="mini">Os arquivos ficam numa pasta privada: só você, logado, consegue abrir. O link de cada arquivo vale por 1 hora; depois disso, recarregue a página.</p>';
+  };
+
+  // ---------- Fluxo de caixa ----------
+  var SINAL_AJ = { saldo_inicial: 1, aporte: 1, ajuste_entrada: 1, retirada: -1, ajuste_saida: -1 };
+  var NOME_AJ = { saldo_inicial: "Saldo inicial", aporte: "Aporte do dono", retirada: "Retirada do dono", ajuste_entrada: "Ajuste (entrada)", ajuste_saida: "Ajuste (saída)" };
+  function movimentos() {
+    var m = [];
+    D.lancamentos.forEach(function (l) { if (l.pago_em) m.push({ data: l.pago_em.slice(0, 10), desc: l.descricao, cat: l.categoria, quem: l.tipo === "receita" ? (l.cliente_id ? cliNome(l.cliente_id) : "") : (l.fornecedor || ""), valor: (l.tipo === "receita" ? 1 : -1) * Number(l.valor || 0), origem: l.tipo === "receita" ? "Recebimento" : "Pagamento" }); });
+    D.caixa_ajustes.forEach(function (a) { m.push({ data: String(a.data).slice(0, 10), desc: a.descricao, cat: NOME_AJ[a.tipo] || a.tipo, quem: "", valor: (SINAL_AJ[a.tipo] || 1) * Number(a.valor || 0), origem: NOME_AJ[a.tipo] || "Ajuste", aj: a.id }); });
+    return m.sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+  }
+  V.caixa = function () {
+    var k = function (rot, val, sub, cls) { return '<div class="kpi ' + (cls || "") + '"><span>' + rot + "</span><b>" + val + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; };
+    var mov = movimentos(), saldo = 0; mov.forEach(function (x) { saldo += x.valor; x.saldo = saldo; });
+    var soma = function (f) { return mov.filter(f).reduce(function (s, x) { return s + x.valor; }, 0); };
+    var recebidoTotal = soma(function (x) { return x.origem === "Recebimento"; }), pagoTotal = -soma(function (x) { return x.origem === "Pagamento"; });
+    var recMes = soma(function (x) { return x.origem === "Recebimento" && x.data.slice(0, 7) === mesAtual; }), pagMes = -soma(function (x) { return x.origem === "Pagamento" && x.data.slice(0, 7) === mesAtual; });
+    var lim = addDias(hoje, 30), aRec = 0, aPag = 0, venc = 0;
+    D.lancamentos.forEach(function (l) { if (l.pago_em) return; var v = Number(l.valor || 0); if (l.tipo === "receita") { if (l.vencimento <= lim) aRec += v; if (l.vencimento < hoje) venc += v; } else if (l.vencimento <= lim) aPag += v; });
+    var h = '<div class="cab"><h1>Fluxo de caixa</h1><div class="filtros"><button class="btn ghost" id="novo">+ Ajuste de caixa</button></div></div>';
+    h += '<div class="kpis">' + k("Em caixa agora", brl(saldo), "recebido − pago + ajustes", saldo >= 0 ? "destaque" : "alerta") +
+      k("Já recebido (total)", brl(recebidoTotal), "desde o início") + k("Já pago (total)", brl(pagoTotal), "desde o início") +
+      k("Recebido este mês", brl(recMes), "pago este mês: " + brl(pagMes)) +
+      k("A receber em 30 dias", brl(aRec), venc ? "vencido: " + brl(venc) : "nada vencido") + k("A pagar em 30 dias", brl(aPag), "contas e custos lançados") +
+      k("Caixa previsto em 30 dias", brl(saldo + aRec - aPag), "se tudo for pago em dia", saldo + aRec - aPag >= 0 ? "" : "alerta") + "</div>";
+    if (!mov.length) h += '<div class="card"><p>Ainda não há movimento. Comece com <b>+ Ajuste de caixa → Saldo inicial</b> (quanto a empresa tem hoje). Depois, ao marcar uma cobrança como recebida em <a href="#receber">A receber</a> ou uma conta como paga em <a href="#pagar">A pagar</a>, ela entra aqui sozinha.</p></div>';
+    // meses: 11 anteriores, o atual e 3 seguintes (previsão)
+    var meses = [], d0 = addMeses(mesAtual + "-01", -11);
+    for (var i = 0; i < 15; i++) meses.push(addMeses(d0, i).slice(0, 7));
+    var antes = mov.filter(function (x) { return x.data.slice(0, 7) < meses[0]; }).reduce(function (s, x) { return s + x.valor; }, 0), acum = antes, maxv = 1;
+    var linhas = meses.map(function (mm) {
+      var futuro = mm > mesAtual, ent = 0, sai = 0;
+      if (!futuro) mov.forEach(function (x) { if (x.data.slice(0, 7) === mm) { if (x.valor >= 0) ent += x.valor; else sai -= x.valor; } });
+      if (mm >= mesAtual) D.lancamentos.forEach(function (l) { if (l.pago_em || l.vencimento.slice(0, 7) !== mm) return; if (l.tipo === "receita") ent += Number(l.valor || 0) * (futuro ? 1 : 0) || 0; else sai += Number(l.valor || 0) * (futuro ? 1 : 0) || 0; });
+      acum += ent - sai; maxv = Math.max(maxv, ent, sai);
+      return { mm: mm, ent: ent, sai: sai, res: ent - sai, saldo: acum, futuro: futuro };
+    }).filter(function (x, i, arr) { return x.ent || x.sai || x.mm >= mesAtual || arr.slice(0, i).some(function (y) { return y.ent || y.sai; }); });
+    var nomeMes = function (mm) { var p = mm.split("-"); return ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][Number(p[1]) - 1] + "/" + p[0].slice(2); };
+    h += '<div class="card"><h2>Mês a mês</h2><p class="mini">Meses passados: o que de fato entrou e saiu. Meses futuros (em cinza): o que já está lançado para vencer.</p><div class="barras">' + linhas.map(function (x) {
+      return '<div class="mes' + (x.futuro ? " futuro" : "") + '"><div class="pilha"><i class="ent" style="height:' + (x.ent / maxv * 100).toFixed(1) + '%" title="Entradas ' + brl(x.ent) + '"></i><i class="sai" style="height:' + (x.sai / maxv * 100).toFixed(1) + '%" title="Saídas ' + brl(x.sai) + '"></i></div><span>' + nomeMes(x.mm) + "</span></div>";
+    }).join("") + '</div><div class="legenda"><span><i class="ent"></i> Entradas</span><span><i class="sai"></i> Saídas</span></div>';
+    h += '<div class="tabela"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Resultado</th><th>Saldo no fim do mês</th></tr></thead><tbody>' + linhas.slice().reverse().map(function (x) {
+      return "<tr" + (x.futuro ? ' class="futuro"' : "") + "><td>" + nomeMes(x.mm) + (x.futuro ? " (previsto)" : (x.mm === mesAtual ? " (atual)" : "")) + "</td><td class=\"pos\">" + brl(x.ent) + '</td><td class="neg">' + brl(x.sai) + '</td><td class="' + (x.res >= 0 ? "pos" : "neg") + '">' + brl(x.res) + "</td><td><b>" + brl(x.saldo) + "</b></td></tr>";
+    }).join("") + "</tbody></table></div></div>";
+    h += '<div class="card tabela"><h2>Extrato do caixa</h2><table><thead><tr><th>Data</th><th>Movimento</th><th>Descrição</th><th>Cliente / fornecedor</th><th>Valor</th><th>Saldo</th></tr></thead><tbody>' +
+      (mov.length ? mov.slice().reverse().slice(0, 200).map(function (x) { return "<tr" + (x.aj ? ' class="click" data-id="' + esc(x.aj) + '"' : "") + "><td>" + dbr(x.data) + "</td><td>" + esc(x.origem) + "</td><td><b>" + esc(x.desc) + '</b><br><span class="mini">' + esc(x.cat || "") + "</span></td><td>" + esc(x.quem || "") + '</td><td class="' + (x.valor >= 0 ? "pos" : "neg") + '">' + brl(x.valor) + "</td><td>" + brl(x.saldo) + "</td></tr>"; }).join("") : '<tr><td colspan="6" class="vazio">Sem movimentos.</td></tr>') +
+      '</tbody></table><p class="mini">Clique num ajuste para editar. Recebimentos e pagamentos são editados em A receber e A pagar.</p></div>';
+    return h;
+  };
   V.leads = function () { return lista("leads", D.leads, [["Data", function (r) { return dbr(r.created_at); }], ["Empresa", function (r) { return "<b>" + esc(r.empresa) + "</b>"; }], ["Contato", function (r) { return esc(r.contato); }], ["WhatsApp", function (r) { return r.whatsapp ? '<a href="https://wa.me/55' + esc(String(r.whatsapp).replace(/\D/g, "").replace(/^55/, "")) + '" target="_blank" rel="noopener">' + esc(r.whatsapp) + "</a>" : ""; }], ["Plano", function (r) { return esc(r.plano); }], ["Valor/mês", function (r) { return r.valor_mensal ? brl(r.valor_mensal) : ""; }], ["Etapa", function (r) { return tag(r.status); }], ["Próxima ação", function (r) { return esc(r.proxima_acao) + (r.retorno ? " · " + dbr(r.retorno) : ""); }], ["", function (r) { return r.status !== "ganho" ? '<button class="btn mini" data-converter="' + esc(r.id) + '">Virar cliente</button>' : ""; }]]); };
 
   // ---------- Ações ----------
@@ -388,6 +469,7 @@
     var busca = $("#busca"); if (busca) busca.addEventListener("input", function () { var q = busca.value.toLowerCase(); document.querySelectorAll("tr.click").forEach(function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; }); });
     var filtro = $("#filtro"); if (filtro) filtro.addEventListener("change", function () { sessionStorage.setItem("f-" + atual, filtro.value); desenhar(); });
     document.querySelectorAll("[data-pagar]").forEach(function (b) { b.addEventListener("click", async function () { var r = await sb.from("lancamentos").update({ pago_em: hoje }).eq("id", b.dataset.pagar); if (r.error) return alert(r.error.message); await recarregar(); }); });
+    document.querySelectorAll("[data-anexar]").forEach(function (b) { b.addEventListener("click", function () { var c = D.contratos.find(function (x) { return x.id === b.dataset.anexar; }); if (c) abrir("assinados", { contrato_id: c.id, cliente_id: c.cliente_id, tipo: "contrato_assinado", assinado_em: hoje, titulo: "Contrato " + (PLANOS[c.plano] || [c.plano])[0] + " – " + cliNome(c.cliente_id) }); }); });
     document.querySelectorAll("[data-gerar]").forEach(function (b) { b.addEventListener("click", function () { gerarCobrancas(b.dataset.gerar); }); });
     document.querySelectorAll("[data-converter]").forEach(function (b) { b.addEventListener("click", function () { converter(b.dataset.converter); }); });
     var gf = $("#gerar-fixos"); if (gf) gf.addEventListener("click", lancarFixos);
