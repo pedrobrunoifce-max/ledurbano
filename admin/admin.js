@@ -1,6 +1,8 @@
 // LED URBANO — área restrita. Dados no Supabase; acesso só para usuários logados (RLS no banco).
 (function () {
   "use strict";
+  // Impede que a área restrita seja aberta dentro de outro site (clickjacking)
+  if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.innerHTML = ""; } return; }
   var C = window.LEDURBANO_CONFIG || {};
   var $ = function (s) { return document.querySelector(s); };
   if (!C.url || C.url.indexOf("SEU_") === 0 || !window.supabase) {
@@ -8,7 +10,7 @@
     return;
   }
   var sb = window.supabase.createClient(C.url, C.anonKey);
-  var COTAS_VENDAVEIS = 18, COTAS_TOTAL = 20;
+  var COTAS_VENDAVEIS = 30, COTAS_TOTAL = 30;
   var hoje = new Date().toISOString().slice(0, 10);
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var brl = function (n) { return (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
@@ -74,7 +76,7 @@
   // ---------- Formulários ----------
   var FORMS = {
     clientes: { tit: "Cliente", campos: [["empresa", "Empresa / nome", "text", 1], ["contato", "Responsável"], ["whatsapp", "WhatsApp"], ["email", "E-mail", "email"], ["segmento", "Segmento"], ["documento", "CPF/CNPJ"], ["obs", "Observações", "textarea"]] },
-    contratos: { tit: "Contrato / anúncio", campos: [["cliente_id", "Cliente", "cliente", 1], ["plano", "Plano", ["mensal", "trimestral", "anual", "fundador", "avulsa15", "outro"], 1], ["cotas", "Cotas", "number", 1], ["valor_mensal", "Valor mensal (R$)", "money", 1], ["inicio", "Início", "date", 1], ["fim", "Fim", "date"], ["vencimento_dia", "Dia de vencimento", "number"], ["status", "Status", ["proposta", "ativo", "pausado", "encerrado"], 1], ["cota_numero", "Posição no ciclo (1–18)", "number"], ["arte_status", "Arte", ["pendente", "em_producao", "aprovada", "no_ar"]], ["arte_url", "Link do arquivo da arte"], ["obs", "Observações", "textarea"]] },
+    contratos: { tit: "Contrato / anúncio", campos: [["cliente_id", "Cliente", "cliente", 1], ["plano", "Plano", ["mensal", "trimestral", "anual", "fundador", "avulsa15", "outro"], 1], ["cotas", "Cotas", "number", 1], ["valor_mensal", "Valor mensal (R$)", "money", 1], ["inicio", "Início", "date", 1], ["fim", "Fim", "date"], ["vencimento_dia", "Dia de vencimento", "number"], ["status", "Status", ["proposta", "ativo", "pausado", "encerrado"], 1], ["cota_numero", "Posição no ciclo (1–30)", "number"], ["arte_status", "Arte", ["pendente", "em_producao", "aprovada", "no_ar"]], ["arte_url", "Link do arquivo da arte"], ["obs", "Observações", "textarea"]] },
     receber: { tabela: "lancamentos", tit: "Conta a receber", fixo: { tipo: "receita" }, campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_REC, 1], ["cliente_id", "Cliente", "cliente"], ["valor", "Valor (R$)", "money", 1], ["vencimento", "Vencimento", "date", 1], ["pago_em", "Recebido em", "date"], ["obs", "Observações", "textarea"]] },
     pagar: { tabela: "lancamentos", tit: "Conta a pagar", fixo: { tipo: "despesa" }, campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_DESP, 1], ["fornecedor", "Fornecedor"], ["valor", "Valor (R$)", "money", 1], ["vencimento", "Vencimento", "date", 1], ["pago_em", "Pago em", "date"], ["obs", "Observações", "textarea"]] },
     custos: { tabela: "custos_fixos", tit: "Custo fixo mensal", campos: [["descricao", "Descrição", "text", 1], ["categoria", "Categoria", CAT_DESP, 1], ["valor", "Valor mensal (R$)", "money", 1], ["dia_vencimento", "Dia de vencimento", "number"], ["ativo", "Ativo", "bool"]] },
@@ -154,7 +156,7 @@
       k("Receita mensal contratada", brl(mrr), at.length ? "ticket médio " + brl(mrr / at.length) : "") + k("Custos fixos/mês", brl(custoFixo)) + k("Lucro mensal previsto", brl(lucroPrev), "contratada − custos fixos", lucroPrev >= 0 ? "bom" : "ruim") +
       k("Recebido no mês", brl(recMes)) + k("Pago no mês", brl(despMes)) + k("Lucro do mês (caixa)", brl(recMes - despMes), "", recMes - despMes >= 0 ? "bom" : "ruim") +
       k("A receber", brl(soma(aReceber)), aReceber.length + " lançamentos") + k("A pagar", brl(soma(aPagar)), aPagar.length + " lançamentos") + k("Inadimplência", inad.toFixed(0) + "%", brl(soma(vencRec)) + " vencido", inad > 0 ? "ruim" : "") +
-      k("Leads", D.leads.filter(function (l) { return l.status === "novo" || l.status === "em_contato"; }).length + " abertos", "conversão " + conv.toFixed(0) + "%") + k("Potencial máximo", brl(COTAS_VENDAVEIS * 280), "18 cotas no plano mensal") + k("Artes no acervo", D.artes.filter(function (a) { return a.status !== "arquivada"; }).length, D.artes.filter(function (a) { return a.status === "no_ar"; }).length + " no ar agora") + "</div>";
+      k("Leads", D.leads.filter(function (l) { return l.status === "novo" || l.status === "em_contato"; }).length + " abertos", "conversão " + conv.toFixed(0) + "%") + k("Potencial máximo", brl(COTAS_VENDAVEIS * 280), COTAS_VENDAVEIS + " cotas no plano mensal") + k("Artes no acervo", D.artes.filter(function (a) { return a.status !== "arquivada"; }).length, D.artes.filter(function (a) { return a.status === "no_ar"; }).length + " no ar agora") + "</div>";
     h += '<div class="card"><h3>Ocupação do painel</h3><div class="barra"><i style="width:' + Math.min(100, ocup) + '%"></i></div></div>';
     var al = alertas();
     h += '<div class="grid2"><div class="card"><h3>Alertas</h3>' + (al.length ? '<ul class="alertas">' + al.map(function (a) { return '<li class="' + a[0] + '">' + a[1] + "</li>"; }).join("") + "</ul>" : '<ul class="alertas"><li class="ok">Nada pendente. Tudo em dia.</li></ul>') + "</div>";
@@ -172,7 +174,7 @@
     D.leads.filter(function (l) { return l.status === "em_contato" && l.retorno && l.retorno <= hoje; }).forEach(function (l) { A.push(["", "Retorno agendado para hoje: <b>" + esc(l.empresa) + "</b> — " + esc(l.proxima_acao || "") + "."]); });
     D.contratos.filter(function (c) { return c.status === "ativo" && c.arte_status !== "no_ar"; }).forEach(function (c) { A.push(["", "Arte de <b>" + esc(cliNome(c.cliente_id)) + "</b> ainda não está no ar (" + esc((c.arte_status || "pendente").replace(/_/g, " ")) + ")."]); });
     var oc = ativos().reduce(function (s, c) { return s + (c.cotas || 1); }, 0);
-    if (oc / COTAS_VENDAVEIS < 0.7) A.push(["", "Ocupação abaixo de 70% (" + oc + " de 18 cotas). Priorize a prospecção."]);
+    if (oc / COTAS_VENDAVEIS < 0.7) A.push(["", "Ocupação abaixo de 70% (" + oc + " de " + COTAS_VENDAVEIS + " cotas). Priorize a prospecção."]);
     var proj = D.lancamentos.filter(function (l) { return !l.pago_em && l.vencimento <= addDias(hoje, 30); }).reduce(function (s, l) { return s + (l.tipo === "receita" ? 1 : -1) * Number(l.valor); }, 0);
     if (proj < 0) A.push(["r", "Saldo projetado negativo nos próximos 30 dias: " + brl(proj) + "."]);
     return A;
@@ -180,7 +182,7 @@
   V.cotas = function () {
     var at = ativos(), mapa = {}; at.forEach(function (c) { if (c.cota_numero) mapa[c.cota_numero] = c; });
     var semPos = at.filter(function (c) { return !c.cota_numero; });
-    var h = '<div class="cab"><h1>Cotas do painel</h1><span class="mini">Ciclo de 20 posições × 15 s (18 vendáveis + 2 reservadas)</span></div><div class="cotas">';
+    var h = '<div class="cab"><h1>Cotas do painel</h1><span class="mini">Ciclo de 30 posições × 15 s = 7 min 30 s (30 cotas vendáveis, ≈ 136 exibições/dia cada)</span></div><div class="cotas">';
     for (var i = 1; i <= COTAS_TOTAL; i++) {
       if (i > COTAS_VENDAVEIS) { h += '<div class="cota reservada"><b>' + i + "</b>Reservada<br>compensações</div>"; continue; }
       var c = mapa[i]; h += c ? '<div class="cota ocupada"><b>' + i + "</b>" + esc(cliNome(c.cliente_id)) + "<br>até " + dbr(c.fim) + "</div>" : '<div class="cota"><b>' + i + "</b>Livre</div>";
@@ -211,7 +213,8 @@
   V.pagar = function () { return lanc("pagar") + (D.custos_fixos.length ? '<p style="margin-top:10px"><button class="btn ghost" id="gerar-fixos">Lançar custos fixos deste mês</button></p>' : ""); };
   V.custos = function () { var tot = D.custos_fixos.filter(function (c) { return c.ativo !== false; }).reduce(function (s, c) { return s + Number(c.valor || 0); }, 0); return lista("custos", D.custos_fixos, [["Descrição", function (r) { return "<b>" + esc(r.descricao) + "</b>"; }], ["Categoria", function (r) { return esc(r.categoria); }], ["Valor/mês", function (r) { return brl(r.valor); }], ["Vence dia", function (r) { return r.dia_vencimento || "—"; }], ["Ativo", function (r) { return r.ativo === false ? "Não" : "Sim"; }]]) + '<p class="mini">Total de custos fixos ativos: <b>' + brl(tot) + "</b> por mês. Ponto de equilíbrio: <b>" + Math.ceil(tot / 190) + " cotas</b> no plano anual.</p>"; };
   var TIPO_ARTE = { video_painel: "Vídeo do painel", video_reels: "Reels", video_feed: "Vídeo do feed", post: "Post", perfil: "Foto de perfil", logo: "Logo", folder: "Folder", apresentacao: "Apresentação", arte_cliente: "Arte de cliente", outro: "Outro" };
-  var urlArte = function (a) { return a.storage_path ? URLS[a.storage_path] : a.arquivo_url; };
+  var seguro = function (u) { return /^(https?:|blob:)/i.test(String(u || "").trim()) ? u : ""; };
+  var urlArte = function (a) { return seguro(a.storage_path ? URLS[a.storage_path] : a.arquivo_url); };
   var ehVideo = function (u) { return /\.(mp4|mov|webm)(\?|$)/i.test(u || ""); }, ehImg = function (u) { return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u || ""); };
   V.artes = function () {
     var ft = sessionStorage.getItem("fa-tipo") || "", fs = sessionStorage.getItem("fa-status") || "ativas";
@@ -224,7 +227,7 @@
     h += '<div class="galeria">' + arr.map(function (a) {
       var u = urlArte(a), mini = a.miniatura_url || (ehImg(u) ? u : ""), busca = [a.titulo, a.campanha, a.formato, TIPO_ARTE[a.tipo], a.cliente_id ? cliNome(a.cliente_id) : ""].join(" ").toLowerCase();
       var visual = mini ? '<img loading="lazy" src="' + esc(mini) + '" alt="">' : (ehVideo(u) ? '<video src="' + esc(u) + '#t=1" preload="metadata" muted></video>' : '<div class="sem-mini">' + esc(TIPO_ARTE[a.tipo] || "Arquivo") + "</div>");
-      var extras = (a.extras || []).map(function (x) { return '<a class="btn mini ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.nome) + "</a>"; }).join("");
+      var extras = (a.extras || []).filter(function (x) { return seguro(x.url); }).map(function (x) { return '<a class="btn mini ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.nome) + "</a>"; }).join("");
       return '<div class="arte" data-busca="' + esc(busca) + '"><a class="thumb" href="' + esc(u || "#") + '" target="_blank" rel="noopener">' + visual + (ehVideo(u) ? '<span class="play">▶</span>' : "") + "</a>" +
         '<div class="info"><b>' + esc(a.titulo) + '</b><span class="mini">' + esc(TIPO_ARTE[a.tipo] || a.tipo) + (a.campanha ? " · " + esc(a.campanha) : "") + (a.cliente_id ? " · " + esc(cliNome(a.cliente_id)) : "") + "</span>" +
         (a.formato ? '<span class="mini">' + esc(a.formato) + "</span>" : "") + "<div>" + tag(a.status) + "</div>" +
@@ -287,8 +290,9 @@
     var nome = "Contrato " + (LM.MODELOS[GD.__modelo].titulo) + (dados.c_nome ? " - " + dados.c_nome : "");
     var w = window.open("", "_blank");
     if (!w) { alert("O navegador bloqueou a nova aba. Permita pop-ups para ledurbano.com.br e tente de novo."); return; }
-    w.document.open(); w.document.write(LM.documento(GD.__modelo, dados, nome)); w.document.close();
+    w.document.open(); w.document.write(LM.documento(GD.__modelo, dados, nome)); w.document.close(); ligarBarra(w);
   }
+  function ligarBarra(w) { var p = w.document.getElementById("bt-imprimir"), b = w.document.getElementById("bt-word"); if (p) p.onclick = function () { w.print(); }; if (b) b.onclick = function () { window.LU_baixarWord(); }; }
   window.LU_baixarWord = function () {
     var html = LM.word(GD.__modelo, GD), blob = new Blob(["﻿", html], { type: "application/msword" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -326,7 +330,7 @@
     f.addEventListener("input", function () { lerForm(); atualizarTotal(); });
     f.addEventListener("submit", function (e) { e.preventDefault(); lerForm(); abrirDoc(GD); registrar(); });
     $("#baixar-word").onclick = function () { lerForm(); window.LU_baixarWord(); };
-    $("#em-branco").onclick = function () { var vazio = { __modelo: GD.__modelo, duracao: "10", frequencia: "todos os dias", meses: "", anuncios: "1 anúncio" }; var w = window.open("", "_blank"); if (!w) return alert("Permita pop-ups para abrir o modelo."); w.document.open(); w.document.write(LM.documento(GD.__modelo, vazio, "Modelo em branco")); w.document.close(); };
+    $("#em-branco").onclick = function () { var vazio = { __modelo: GD.__modelo, duracao: "10", frequencia: "todos os dias", meses: "", anuncios: "1 anúncio" }; var w = window.open("", "_blank"); if (!w) return alert("Permita pop-ups para abrir o modelo."); w.document.open(); w.document.write(LM.documento(GD.__modelo, vazio, "Modelo em branco")); w.document.close(); var b = w.document.getElementById("bt-word"); if (b) b.style.display = "none"; ligarBarra(w); };
     $("#limpar").onclick = function () { iniciarGD(GD.__modelo); desenhar(); };
   }
   V.leads = function () { return lista("leads", D.leads, [["Data", function (r) { return dbr(r.created_at); }], ["Empresa", function (r) { return "<b>" + esc(r.empresa) + "</b>"; }], ["Contato", function (r) { return esc(r.contato); }], ["WhatsApp", function (r) { return r.whatsapp ? '<a href="https://wa.me/55' + esc(String(r.whatsapp).replace(/\D/g, "").replace(/^55/, "")) + '" target="_blank" rel="noopener">' + esc(r.whatsapp) + "</a>" : ""; }], ["Plano", function (r) { return esc(r.plano); }], ["Valor/mês", function (r) { return r.valor_mensal ? brl(r.valor_mensal) : ""; }], ["Etapa", function (r) { return tag(r.status); }], ["Próxima ação", function (r) { return esc(r.proxima_acao) + (r.retorno ? " · " + dbr(r.retorno) : ""); }], ["", function (r) { return r.status !== "ganho" ? '<button class="btn mini" data-converter="' + esc(r.id) + '">Virar cliente</button>' : ""; }]]); };

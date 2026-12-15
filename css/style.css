@@ -63,7 +63,7 @@ section{padding:84px 0}
 .stat b{display:block;font:700 clamp(2.4rem,5vw,3.6rem)/1 Poppins,sans-serif;color:#fff}
 .stat b.hot{color:var(--sinal)}
 .stat span{color:var(--nevoa);font-size:.95rem}
-.cycle{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;margin:34px 0 10px}
+.cycle{display:grid;grid-template-columns:repeat(15,1fr);gap:5px;margin:34px 0 10px}
 .cycle i{aspect-ratio:1/2;border-radius:5px;background:var(--sinal)}
 .cycle i.res{background:var(--grafite)}
 .cycle i.me{background:var(--ambar);box-shadow:0 0 0 2px #fff inset}

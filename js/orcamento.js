@@ -11,7 +11,7 @@
     fundador: { nome: "Anunciante Fundador (anual)", mes: 190, meses: 12, obs: "Anual · 8 vagas até 31/01/2027 · 1ª arte grátis" },
     avulsa15: { nome: "Campanha de 15 dias", mes: 220, meses: 0.5, obs: "Pacote para eventos e datas" },
   };
-  var TABELA_MES = 280, EXIB = 204, ARTE = 80, FUNDADOR_ATE = "2027-01-31";
+  var TABELA_MES = 280, EXIB = 136, ARTE = 80, FUNDADOR_ATE = "2027-01-31";
   var $ = function (id) { return document.getElementById(id); };
   var brl = function (n) { return (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
   var iso = function (d) { return d.toISOString().slice(0, 10); };
@@ -110,7 +110,7 @@
     function row(k, v, b) { doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(110, 119, 130); doc.text(k, M, y); doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(10.5); doc.setTextColor(28, 33, 40); var ls = doc.splitTextToSize(String(v), W - 2 * M - 190); doc.text(ls, M + 190, y); y += 15 * ls.length + 4; }
     sec("Cliente"); row("Empresa", prop.empresa); row("Responsável", prop.contato); row("Contato", [prop.tel, prop.email].filter(Boolean).join(" · ")); if (prop.seg) row("Segmento", prop.seg);
     y += 6; sec("Campanha");
-    row("Painel", "LED outdoor P5, 1 m × 2 m vertical · Av. Pref. Raimundo Benício"); row("Horário", "Todos os dias, das 5h30 às 22h30 · ciclo de 20 posições (5 min)");
+    row("Painel", "LED outdoor P5, 1 m × 2 m vertical · Av. Pref. Raimundo Benício"); row("Horário", "Todos os dias, das 5h30 às 22h30 · ciclo de 30 posições (7 min 30 s)");
     linhas(o).forEach(function (l) { row(l[0], l[1], l[2] === "total"); });
     y += 6; sec("Condições");
     ["Pagamento por Pix ou boleto, com vencimento mensal. A 1ª parcela é paga antes do início.", "Vídeo ou imagem vertical 1080 × 2160 px, até 15 s, sem áudio. 1 troca de arte por mês incluída; troca extra R$ 30.", "A veiculação começa até 2 dias úteis após a arte aprovada e o pagamento.", "Exibições perdidas por falha técnica são compensadas.", "A LED URBANO não garante número de pessoas impactadas ou vendas: o serviço é a exibição das inserções. O contrato de veiculação prevalece sobre esta proposta."].forEach(function (t) {

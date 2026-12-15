@@ -207,7 +207,7 @@
   function documento(id, d, nomeArquivo) {
     var M = MODELOS[id];
     return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>" + esc(nomeArquivo || M.titulo) + "</title><style>" + CSS + "</style></head><body>" +
-      '<div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button><button class="g" onclick="opener&&opener.LU_baixarWord&&opener.LU_baixarWord()">Baixar em Word</button><span style="font-size:13px;opacity:.8">Para PDF: Imprimir → Destino “Salvar como PDF” → desmarque “Cabeçalhos e rodapés”.</span></div>' +
+      '<div class="barra"><button id="bt-imprimir">Imprimir / salvar em PDF</button><button class="g" id="bt-word">Baixar em Word</button><span style="font-size:13px;opacity:.8">Para PDF: Imprimir → Destino “Salvar como PDF” → desmarque “Cabeçalhos e rodapés”.</span></div>' +
       '<div class="folha"><table class="pg"><thead><tr><td>' + cabecalho() + '</td></tr></thead><tfoot><tr><td>' + rodape() + '</td></tr></tfoot><tbody><tr><td>' + M.html(d) + "</td></tr></tbody></table></div></body></html>";
   }
   function word(id, d) {
